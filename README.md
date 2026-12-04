@@ -1,8 +1,8 @@
 # CS115.R11-UIT-25521505
 
-Đồ án cuối kì môn **CS115 – Math for Computer Science**, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.
+Đồ án cuối kì môn CS115 – Math for Computer Science, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.
 
-**Đề tài: Spectral Clustering** – từ lý thuyết đồ thị và đại số tuyến tính đến bài toán phân cụm.
+Đề tài: Spectral Clustering – từ lý thuyết đồ thị và đại số tuyến tính đến bài toán phân cụm.
 
 - Sinh viên: Phan Minh Quân – 25521505
 - GVHD: TS. Dương Việt Hằng
