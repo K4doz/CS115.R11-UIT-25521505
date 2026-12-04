@@ -9,10 +9,11 @@ import {
   useSlidePageNumber,
 } from '@open-slide/core';
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
-import './assets/fonts/fonts.css'; // bundled woff2 (latin + vietnamese) so the deck works offline
+import './assets/fonts/fonts.css';
 import mathJson from './assets/math.json';
 import kmeansImg from './assets/kmeans_moons.png';
 import mincutImg from './assets/mincut.png';
+import repoQr from '@assets/Repo_qrcode_static.png';
 import scenesJson from './assets/scenes.json';
 
 // Data: code/experiments/07_slide_scenes.py (scenes.json); formulas: KaTeX -> MathML, rendered natively (math.json).
@@ -73,14 +74,11 @@ const math = mathJson as Record<string, string>;
 const DATASETS = ['Blobs', 'Varied', 'Aniso', 'Moons', 'Circles', 'Iris', 'Wine', 'Digits'];
 
 // ───────────────────────── motion ─────────────────────────
-// One curve for everything: cubic-bezier(0.4, 0, 0, 1), slow - fast - slow.
 const EASE = 'cubic-bezier(0.4, 0, 0, 1)';
 export const transition: SlideTransition = {
   duration: 650,
-  // without this open-slide strips opacity from the exit (holdOpacity), so the old page sits still
-  // and then vanishes in one frame; the shared particle canvas is the "background" we fade through
+  // open-slide drops opacity from exit keyframes unless this is set
   throughBackground: true,
-  // opacity only: a full-page filter blur is repainted every frame and was the main source of jank
   exit: { duration: 450, easing: EASE, keyframes: [{ opacity: 1 }, { opacity: 0 }] },
   enter: { duration: 650, easing: EASE, keyframes: [{ opacity: 0 }, { opacity: 1 }] },
 };
@@ -211,7 +209,7 @@ type Bg = {
   axes?: number[]; // origin in [0,1]^2 of the box
   ring?: boolean; // dashed unit circle around the origin
   frame?: boolean; // box outline
-  burst?: { x: number; y: number }; // pts only: points crash into a dense spray around this spot (slide 03: the ARI number)
+  burst?: { x: number; y: number }; // pts only: dense spray around this point
 };
 
 const NM = 2000;
@@ -220,7 +218,7 @@ const NP = NM + NA;
 const RIGHT: Box = { x: 1010, y: 190, w: 790, h: 790 };
 const CUBE_BOX: Box = { x: 1060, y: 250, w: 680, h: 640 };
 const MAT_BOX: Box = { x: 1120, y: 230, w: 640, h: 640 };
-const KM_CARD: Box = { x: 1035, y: 240, w: 740, h: 600 }; // slide 03: matplotlib figure
+const KM_CARD: Box = { x: 1035, y: 240, w: 740, h: 600 };
 
 const rng = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -343,7 +341,6 @@ const compile = (sp: Bg): Comp => {
       rgb = sp.lab ? PAL[sp.lab[j]] : NONE;
       a = 0.4;
       if (sp.burst) {
-        // dense at the centre, long gaussian tail, stretched sideways like a splash
         const rr = 20 + 170 * Math.abs(GX[i]);
         pos[2 * i] = sp.burst.x + Math.cos(PH[i]) * rr * 1.7;
         pos[2 * i + 1] = sp.burst.y + Math.sin(PH[i]) * rr * 0.75;
@@ -387,7 +384,6 @@ const target = (sp: Bg, cp: Comp, i: number, t: number) => {
     return;
   }
   if (sp.scene === 'floor') {
-    // particles settle into a low mound along the bottom edge, tallest in the middle, drifting sideways
     _x = ((((BX[i] / 2000) * 2300 + (10 + 14 * SPD[i]) * t) % 2300) + 2300) % 2300 - 190;
     const h = 70 + 300 * Math.exp(-(((_x - 960) / 480) ** 2));
     _y = 1092 - Math.abs(GY[i]) * h * 0.5 + 6 * Math.sin(_x * 0.006 + t * 0.6 + PH[i]);
@@ -490,7 +486,7 @@ const drawLines = (ctx: CanvasRenderingContext2D, sp: Bg, f: Buf, edge: number, 
 
 const twinkle = (t: number, i: number) => 0.7 + 0.3 * Math.sin(t * 0.9 + PH[i] * 40) ** 2;
 
-// Canvas 2D path: thumbnails, and the live fallback when WebGL is missing (~11 ms/frame at 1080p).
+// Canvas 2D path: thumbnails, and the live fallback when WebGL is missing.
 const render = (ctx: CanvasRenderingContext2D, s: number, t: number, sp: Bg, f: Buf, edge: number, axes: number, trails: boolean) => {
   const m = trails ? 1 : 2.6; // a still particle under trails settles at ~2.6x its alpha
   ctx.setTransform(s, 0, 0, s, 0, 0);
@@ -628,8 +624,7 @@ const drawStill = (ctx: CanvasRenderingContext2D, s: number, sp: Bg) => {
 let SHARED: { cv: HTMLCanvasElement; gl: GLField | null } | null = null;
 const shared = () => {
   if (!SHARED) {
-    // a dev reload re-runs this module without removing the old canvas: each one would stay frozen
-    // over the live field (a still, blurred copy) and cost a full-screen layer, so drop leftovers
+    // a hot reload re-runs this module: drop the previous canvas
     for (const old of document.querySelectorAll('canvas[data-particle-field]')) old.remove();
     const cv = document.createElement('canvas');
     cv.dataset.particleField = '';
@@ -643,7 +638,7 @@ const shared = () => {
 };
 
 const FieldCanvas = ({ bg, active }: { bg: Bg; active: boolean }) => {
-  const ref = useRef<HTMLCanvasElement>(null); // 2D: thumbnails, live line overlay, fallback particles
+  const ref = useRef<HTMLCanvasElement>(null);
   const bgRef = useRef(bg);
   bgRef.current = bg;
   const wasLive = useRef(false);
@@ -651,10 +646,8 @@ const FieldCanvas = ({ bg, active }: { bg: Bg; active: boolean }) => {
     const cv = ref.current;
     if (!cv) return;
     if (!active) {
-      // a page that just left keeps its last overlay frame (it is fading out); thumbnails get a still
       if (wasLive.current) return;
-      // open-slide remounts the outgoing page in a fresh layer of the same stage: the shared canvas
-      // there is still live, so a low-res still here would cover it with a frozen, blurry copy
+      // the outgoing page is remounted next to the live shared canvas: no still on top of it
       if (SHARED && SHARED.cv.parentElement === cv.parentElement?.parentElement?.parentElement) return;
       cv.width = 768;
       cv.height = 432;
@@ -670,7 +663,7 @@ const FieldCanvas = ({ bg, active }: { bg: Bg; active: boolean }) => {
     const sh = shared();
     const gl = sh.gl;
     if (gl) {
-      // stage = parent of the page wrappers (same 1920x1080 box); else fall back to this page
+      // stage = parent of the page wrappers
       const root = cv.parentElement as HTMLElement;
       const stage = root.parentElement?.parentElement;
       const host = stage && stage.offsetWidth === 1920 && stage.offsetHeight === 1080 ? stage : root;
@@ -763,7 +756,7 @@ const Shell = ({ section, bg = BG.drift, children }: { section: string; bg?: Bg;
         height: '100%',
         position: 'relative',
         overflow: 'hidden',
-        background: 'transparent', // the stage paints the bg; the shared particle canvas sits under pages
+        background: 'transparent',
         color: 'var(--osd-text)',
         fontFamily: 'var(--osd-font-body)',
       }}
@@ -1406,7 +1399,6 @@ const Problem: Page = () => {
   <Shell section="Mở đầu · Bài toán" bg={n ? BG.blobs : BG.blobsRaw}>
     <Left>
       <div ref={ref}>
-        {/* one click: the raw white points take on their cluster colours */}
         <Clicks n={1} />
       </div>
       <Kicker>Bài toán phân cụm</Kicker>
@@ -1450,7 +1442,6 @@ const KMeansFails: Page = () => (
     <Note className="fi" style={{ position: 'absolute', left: KM_CARD.x, top: KM_CARD.y + KM_CARD.h + 24, ...delay(1.2) }}>
       matplotlib · sklearn KMeans · cùng 500 điểm make_moons
     </Note>
-    {/* soft dark pool behind the text: the particle splash stays visible around it, not through the letters */}
     <div
       style={{
         position: 'absolute',
@@ -2476,7 +2467,6 @@ const Future: Page = () => (
   </Shell>
 );
 
-// Optional photo: drop assets/people/luxburg.jpg in and it replaces the initials (empty glob is fine).
 const PEOPLE = import.meta.glob('./assets/people/*.{jpg,png,webp}', { eager: true, import: 'default' }) as Record<
   string,
   string
@@ -2648,6 +2638,37 @@ const References: Page = () => (
   </Shell>
 );
 
+const Repo: Page = () => (
+  <Shell section="Mã nguồn · Báo cáo">
+    <Left width={900} top={230}>
+      <Kicker>Quét để xem toàn bộ đồ án</Kicker>
+      <Title>
+        Báo cáo, code và slide <Em>trên GitHub</Em>
+      </Title>
+      <Body>Báo cáo PDF (tiếng Việt và tiếng Anh), cài đặt Spectral Clustering từ đầu kèm tests, script tái lập mọi hình và bảng, và chính bộ slide này.</Body>
+      <Note style={{ marginTop: 48 }}>github.com/K4doz/CS115.R11-UIT-25521505</Note>
+    </Left>
+    <div
+      className="pop"
+      style={{
+        position: 'absolute',
+        left: 1180,
+        top: 250,
+        width: 560,
+        height: 560,
+        padding: 12,
+        boxSizing: 'border-box',
+        background: '#ece9e4',
+        borderRadius: 28,
+        boxShadow: `0 40px 80px -40px rgba(0,0,0,0.9), 0 0 60px ${c.blue}40`,
+        ...delay(0.6),
+      }}
+    >
+      <img src={repoQr} alt="Mã QR tới repo GitHub của đồ án" style={{ width: '100%', height: '100%', display: 'block' }} />
+    </div>
+  </Shell>
+);
+
 const Thanks: Page = () => (
   <Shell section="Hỏi & đáp" bg={BG.cloud}>
     <div className="stg" style={{ position: 'absolute', left: 0, right: 0, top: 640, textAlign: 'center' }}>
@@ -2706,6 +2727,7 @@ export default [
   Future,
   MainSource,
   References,
+  Repo,
   Thanks,
 ] satisfies Page[];
 
@@ -2767,5 +2789,6 @@ Ngoài ra sigma cục bộ, và thử phân đoạn ảnh.`,
   `Nguồn chính là tutorial của Ulrike von Luxburg, 2007. Cả báo cáo đi theo mạch của bài này.`,
   `Còn đây là các bài gốc: Hagen–Kahng cho RatioCut, Shi–Malik cho Ncut, Ng–Jordan–Weiss cho NJW,
 Meilă–Shi cho góc nhìn bước ngẫu nhiên, Zelnik-Manor–Perona cho sigma cục bộ.`,
+  `Toàn bộ báo cáo, code và slide nằm trên GitHub. Mọi người quét mã này để xem và tự chạy lại các thí nghiệm.`,
   `Em cảm ơn thầy cô và các bạn đã lắng nghe. Em sẵn sàng nhận câu hỏi.`,
 ];
