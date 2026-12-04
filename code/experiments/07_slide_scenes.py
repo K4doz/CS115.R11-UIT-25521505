@@ -1,10 +1,10 @@
-"""Dữ liệu cho slide thuyết trình (slides_web/): toạ độ các "cảnh" của canvas hạt và số liệu cho biểu đồ.
+"""Dữ liệu cho slide thuyết trình (slides/): toạ độ các "cảnh" của canvas hạt và số liệu cho biểu đồ.
 
 Mọi cảnh dùng chung 500 điểm Moons (seed 42), cùng thứ tự chỉ số, để JS chỉ việc nội suy giữa các cảnh:
   moons : toạ độ gốc;   U : hàng của U (L_sym, Gaussian σ = 0.2);   T : U sau chuẩn hoá hàng (NJW).
 Mỗi cảnh được đưa về hình vuông [0, 1]^2 giữ tỉ lệ; "origin" là vị trí gốc toạ độ sau khi đưa về.
 Chạy:  python code/experiments/07_slide_scenes.py
-Ra:    slides_web/slides/spectral-clustering/assets/scenes.json
+Ra:    slides/slides/spectral-clustering/assets/scenes.json
 """
 import csv
 import json
@@ -18,7 +18,7 @@ from sklearn.metrics import adjusted_rand_score
 from _common import RESULTS, ROOT, SEED, datasets
 from spectral import SpectralClustering, gaussian_affinity, knn_affinity, laplacian, spectral_embedding
 
-OUT = ROOT / "slides_web" / "slides" / "spectral-clustering" / "assets" / "scenes.json"
+OUT = ROOT / "slides" / "slides" / "spectral-clustering" / "assets" / "scenes.json"
 data = datasets()
 X, y, k = data["Moons"]
 

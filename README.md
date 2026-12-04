@@ -18,7 +18,7 @@ code/
   experiments/ Mỗi script sinh một hình hoặc bảng của báo cáo
   tests/       Kiểm tra cài đặt bằng các mệnh đề toán học
   results/     Kết quả số (CSV)
-slides_web/    Slide thuyết trình (React, open-slide)
+slides/        Slide thuyết trình (React, open-slide)
 ```
 
 ## Chạy code
@@ -37,7 +37,7 @@ python code/experiments/01_kmeans_vs_spectral.py
 | 04 | Global MinCut vs Spectral Clustering | `mincut_vs_spectral.png`, `mincut.csv` |
 | 05 | Độ nhạy theo σ và số láng giềng | `sensitivity.png`, `sensitivity.csv` |
 | 06 | Các hàng của ma trận vector riêng | `embedding.png` |
-| 07 | Dữ liệu cho các cảnh hạt trong slide | `slides_web/slides/spectral-clustering/assets/scenes.json` |
+| 07 | Dữ liệu cho các cảnh hạt trong slide | `slides/slides/spectral-clustering/assets/scenes.json` |
 
 Các kết quả ngẫu nhiên lặp 10 seed (42..51); hình vẽ dùng seed 42. Đặt `REPORT_LANG=en` để vẽ hình chữ tiếng Anh cho `report_en/`.
 
@@ -48,7 +48,7 @@ XeLaTeX + biber. Trên máy có TinyTeX: `powershell -ExecutionPolicy Bypass -Fi
 ## Chạy slide
 
 ```bash
-cd slides_web
+cd slides
 npm install
 npm run dev
 ```
