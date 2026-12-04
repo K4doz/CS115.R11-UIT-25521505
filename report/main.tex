@@ -1,0 +1,58 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{cmunrm.otf}[BoldFont=cmunbx.otf, ItalicFont=cmunti.otf, BoldItalicFont=cmunbi.otf]
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}\onehalfspacing
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption,subcaption}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Định nghĩa}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}{Định lý}[section]
+\newtheorem{proposition}[theorem]{Mệnh đề}
+\newtheorem{lemma}[theorem]{Bổ đề}
+\newtheorem{corollary}[theorem]{Hệ quả}
+\theoremstyle{remark}
+\newtheorem{remark}{Nhận xét}[section]
+\renewcommand{\proofname}{Chứng minh}
+\floatname{algorithm}{Thuật toán}
+\algrenewcommand\algorithmicrequire{\textbf{Đầu vào:}}
+\algrenewcommand\algorithmicreturn{\textbf{Trả về}}
+
+\input{macros}
+
+\usepackage[backend=biber,style=ieee,language=english,autolang=none]{biblatex} % biblatex chưa có gói tiếng Việt; tài liệu đều tiếng Anh
+\DeclareLanguageMapping{vietnamese}{english}
+\addbibresource{references.bib}
+
+\begin{document}
+
+\input{sections/00_titlepage}
+\tableofcontents
+\newpage
+
+\input{sections/01_introduction}
+\input{sections/02_background}
+\input{sections/03_laplacian}
+\input{sections/04_graph_cut}
+\input{sections/05_algorithm}
+\input{sections/06_experiments}
+\input{sections/07_conclusion}
+
+\printbibliography[title={Tài liệu tham khảo}]
+
+\end{document}

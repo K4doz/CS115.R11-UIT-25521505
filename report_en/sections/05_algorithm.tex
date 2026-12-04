@@ -1,0 +1,119 @@
+\section{Algorithm}
+\label{sec:algorithm}
+
+Section~\ref{sec:graphcut} showed that relaxing RatioCut leads to the eigenvectors of $\Lap$, while relaxing Ncut leads to
+the eigenvectors of $\Lrw$ or $\Lsym$. Each choice gives one variant of Spectral Clustering (Table~\ref{tab:variants}).
+All three share the same framework: build a graph, compute $k$ eigenvectors, then run K-means on the rows of the
+eigenvector matrix. Algorithm~\ref{alg:njw} presents the NJW variant.
+
+\begin{algorithm}[H]
+\caption{Spectral Clustering (Ng--Jordan--Weiss normalization \cite{ng2001spectral})}
+\label{alg:njw}
+\begin{algorithmic}[1]
+\Require Data $x_1,\dots,x_n$, number of clusters $k$, graph parameter ($\sigma$ or number of neighbors)
+\State Build the similarity matrix $W$ using \eqref{eq:gaussian} or a $k$-NN graph
+\State Compute $D$ and $\Lsym = I - D^{-1/2} W D^{-1/2}$
+\State Compute $U \in \R^{n\times k}$ whose columns are $k$ orthonormal eigenvectors for the $k$ smallest eigenvalues of $\Lsym$
+\State Normalize each row of $U$ to unit length: $t_{ij} = u_{ij} / \big(\sum_{l=1}^{k} u_{il}^2\big)^{1/2}$, giving $T$
+\State Run K-means on the rows $t_i\in\R^k$ of $T$
+\State \Return labels: $x_i$ belongs to cluster $j$ if row $t_i$ belongs to cluster $j$
+\end{algorithmic}
+\end{algorithm}
+
+The other two variants differ only in steps 2--4:
+\begin{itemize}
+  \item \textbf{Unnormalized} (relaxed RatioCut): take the $k$ eigenvectors for the $k$ smallest eigenvalues of $\Lap$, skip step 4.
+  \item \textbf{Shi--Malik} (relaxed Ncut, using $H$ directly): solve the generalized eigenvalue problem $\Lap u = \lambda D u$, skip step 4.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Comparison of the three Spectral Clustering variants.}
+\label{tab:variants}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Variant & Matrix & Relaxed problem & Reference \\
+\midrule
+Unnormalized   & $\Lap$  & RatioCut & \cite{vonluxburg2007tutorial} \\
+Shi--Malik     & $\Lrw$  & Ncut     & \cite{shi2000normalized} \\
+Ng--Jordan--Weiss & $\Lsym$ + row normalization & Ncut & \cite{ng2001spectral} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The two normalized variants}
+\label{sec:row-normalize}
+
+\paragraph{Shi--Malik actually uses $\Lrw$.}
+By Proposition~\ref{prop:normalized} (item~3), $\Lap u = \lambda D u \iff \Lrw u = \lambda u$, so Shi--Malik is exactly the
+use of eigenvectors of $\Lrw$. We do not form $\Lrw$ directly because it is not symmetric; instead we solve the symmetric
+generalized eigenvalue problem $\Lap u = \lambda D u$ (\texttt{scipy.linalg.eigh(L, D)}). This is numerically stable and
+returns eigenvectors satisfying $H^\top D H = I$, exactly the constraint of the relaxed problem \eqref{eq:relaxed-ncut}.
+
+\paragraph{Why NJW needs row normalization.}
+Consider the ideal case: the graph has exactly $k$ connected components $A_1,\dots,A_k$. By
+Proposition~\ref{prop:components-norm}, the eigenspace of the eigenvalue $0$ of $\Lsym$ is spanned by
+$D^{1/2}\one_{A_1},\dots,D^{1/2}\one_{A_k}$. These vectors are pairwise orthogonal and
+$\|D^{1/2}\one_{A_j}\|^2 = \sum_{x_i \in A_j} d_i = \vol(A_j)$, so $v_j = D^{1/2}\one_{A_j}/\sqrt{\vol(A_j)}$ form an
+orthonormal basis. An eigensolver may return any orthonormal basis of this subspace, i.e.\ $U = [v_1 \cdots v_k]\,R$ with
+$R$ orthogonal. Let $r_j^\top$ be the $j$-th row of $R$; then the $i$-th row of $U$, for $x_i \in A_j$, is
+\begin{equation}
+  u_i^\top = \sqrt{\frac{d_i}{\vol(A_j)}}\; r_j^\top .
+  \label{eq:row-U}
+\end{equation}
+So points of the same cluster lie on one ray in direction $r_j$, and the directions $r_1,\dots,r_k$ are orthonormal; but the
+length $\sqrt{d_i/\vol(A_j)}$ depends on the degree of each point. Low-degree points (outliers, points on the edge of a
+cluster) lie close to the origin, where the rays of all clusters are close together, so K-means easily misassigns them.
+Normalizing rows to unit length removes exactly the factor $\sqrt{d_i/\vol(A_j)}$: every point of $A_j$ is mapped to the
+same point $r_j$, and the $k$ points $r_1,\dots,r_k$ are pairwise at distance $\|r_j - r_l\| = \sqrt2$.
+
+$\Lap$ and $\Lrw$ do not have this problem: their ideal eigenspace is spanned by the indicator vectors $\one_{A_j}$
+themselves (Propositions~\ref{prop:components} and~\ref{prop:components-norm}), so the rows of the eigenvector matrix are
+already identical within each cluster. Figure~\ref{fig:embedding} in Section~\ref{sec:exp-embedding} illustrates this on
+real data.
+
+\subsection{Choosing the number of clusters \texorpdfstring{$k$}{k}: the eigengap heuristic}
+\label{sec:eigengap}
+Algorithm~\ref{alg:njw} needs $k$ in advance. Proposition~\ref{prop:components-norm} suggests a way to choose it: if the
+graph has exactly $k$ connected components, then $\lambda_1 = \dots = \lambda_k = 0 < \lambda_{k+1}$. When the clusters are
+only \emph{nearly} separated (a few weak edges between them), the matrix is a small perturbation of the ideal case: the
+first $k$ eigenvalues remain small while $\lambda_{k+1}$ stays relatively large. We therefore choose
+\begin{equation}
+  \hat k = \arg\max_{1 \le k \le k_{\max}} \, (\lambda_{k+1} - \lambda_k).
+  \label{eq:eigengap}
+\end{equation}
+The gap $\lambda_{k+1} - \lambda_k$ also indicates how reliable the result is: by the Davis--Kahan theorem, the distance
+between the span of the first $k$ eigenvectors and the ideal subspace is bounded by the size of the perturbation divided
+by the spectral gap \cite{vonluxburg2007tutorial}. Conversely, when the clusters overlap or are elongated, the spectrum
+increases steadily without a clear gap, and \eqref{eq:eigengap} becomes unreliable (verified in
+Section~\ref{sec:exp-eigengap}).
+
+\subsection{Choosing the graph parameters}
+\label{sec:graph-params}
+The result depends strongly on the similarity graph. Von Luxburg \cite{vonluxburg2007tutorial} gives some rules of thumb:
+\begin{itemize}
+  \item $k$-NN graph: choose the number of neighbors on the order of $\log n$, enough to keep the graph connected without
+        joining different clusters. The $k$-NN graph adapts to density: sparse regions still get enough edges.
+  \item Gaussian graph: $\sigma$ should be on the order of the mean distance from a point to its $\log n$-th nearest
+        neighbor. Too small a $\sigma$ nearly breaks the graph into many pieces; too large a $\sigma$ makes all points
+        ``close'' and destroys the cluster structure. A single $\sigma$ rarely fits clusters of different densities;
+        Zelnik-Manor and Perona \cite{zelnik2004self} propose a local $\sigma_i$ for each point,
+        $w_{ij} = \exp\!\big(-\|x_i - x_j\|^2/(\sigma_i\sigma_j)\big)$.
+\end{itemize}
+The effect of these two parameters is studied in Section~\ref{sec:exp-sensitivity}.
+
+\subsection{Complexity}
+\label{sec:complexity}
+For $n$ points in $\R^d$ and $k$ clusters, our dense implementation has three steps:
+\begin{itemize}
+  \item \emph{Graph construction:} the distance matrix costs $O(n^2 d)$ time and $O(n^2)$ memory; the $k$-NN graph also
+        sorts each row, $O(n^2 \log n)$.
+  \item \emph{Eigendecomposition:} \texttt{scipy.linalg.eigh} computes all $n$ eigenvalues in $O(n^3)$. This is the most
+        expensive step for large $n$.
+  \item \emph{K-means:} runs on $n$ points in $\R^k$, $O(nk^2)$ per iteration, negligible when $k \ll n$.
+\end{itemize}
+In total this is $O(n^3)$ time and $O(n^2)$ memory, so this implementation only suits a few thousand points (measured times
+in Table~\ref{tab:time}). For large data, the $k$-NN graph is a \emph{sparse} matrix with about $n \cdot k_{\mathrm{NN}}$
+non-zeros. Then only the first $k$ eigenvectors are needed, computed with the Lanczos method
+(\texttt{scipy.sparse.linalg.eigsh}); each iteration needs only one sparse matrix--vector product, costing
+$O(n \cdot k_{\mathrm{NN}})$.

@@ -1,0 +1,51 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+This project followed the full line of argument from data to similarity graph, and from the NP-hard graph cut problem to an
+eigenvalue problem, checking each step experimentally. We now answer the research questions of Section~\ref{sec:intro}:
+
+\begin{enumerate}
+  \item \textbf{Why do the eigenvectors of the Laplacian carry cluster information?}
+        There are two theoretical reasons. First, in the ideal case the clusters are connected components, and the eigenspace
+        of the eigenvalue $0$ is spanned exactly by the cluster indicator vectors (Propositions~\ref{prop:components},
+        \ref{prop:components-norm}). Second, RatioCut and Ncut can be written as $\tfrac12\tr(H^\top \Lap H)$ with an
+        indicator matrix $H$ (Lemmas~\ref{lem:ratiocut-trace}, \ref{lem:ncut-trace}); once the discrete constraint is
+        dropped, the optimal solution consists of the eigenvectors for the smallest eigenvalues (Theorem~\ref{thm:rayleigh}).
+        The experiments agree with the theory: the spectrum of Blobs has exactly $3$ eigenvalues near $0$
+        (Figure~\ref{fig:eigengap}), and in eigenvector space the two clusters of Moons separate into two distinct rays
+        and two distinct arcs (Figure~\ref{fig:embedding}).
+  \item \textbf{How do the three variants differ?}
+        $\Lap$ corresponds to RatioCut (balance by number of points), while $\Lrw$ and $\Lsym$ correspond to Ncut (balance
+        by volume); $\Lrw$ and $\Lsym$ are similar and share the spectrum, but the eigenvectors of $\Lsym$ carry an extra
+        factor $D^{1/2}$, which is why NJW must normalize rows (Section~\ref{sec:row-normalize}). On the $k$-NN graph the
+        degrees are fairly uniform, so the three variants give similar results; NJW is the best on $6/8$ datasets, e.g.\
+        $0.823$ vs.\ $0.757$ on Digits (Table~\ref{tab:ari}). When degrees vary widely (Gaussian graph on Varied), the
+        difference is clear: the maximum ARI of unnormalized, Shi--Malik and NJW is $0.57$, $0.83$ and $0.90$ respectively
+        (Figure~\ref{fig:sensitivity}). Our Shi--Malik implementation matches \texttt{scikit-learn} exactly
+        (Table~\ref{tab:sklearn}).
+  \item \textbf{How sensitive are the results to the graph, $\sigma$ and $k$?}
+        Very sensitive. With the Gaussian graph, $\sigma$ works only in a narrow range ($[0.05,\, 0.13]$ on Circles); outside
+        it, ARI can fall from $1$ to $0$. The $k$-NN graph is more stable, but too many neighbors still join the clusters
+        (Circles from $30$ neighbors, Figure~\ref{fig:sensitivity}). Choosing $k$ by the eigengap is correct only on Wine; on
+        the other datasets the spectrum increases steadily, so the largest gap does not follow $\lambda_k$
+        (Table~\ref{tab:eigengap}).
+\end{enumerate}
+
+Overall, quality depends more on the graph than on the variant: changing $\sigma$ or the number of neighbors can take ARI
+from $1$ to $0$, while the three variants differ by only a few percent on the $k$-NN graph. When clusters are naturally
+ball-shaped (Blobs, Iris, Wine), K-means is good enough and many times faster, so Spectral Clustering is worth using only when
+the clusters are suspected to be non-convex or to have a complex shape.
+
+\paragraph{Limitations.}
+The dense implementation costs $O(n^3)$ time and $O(n^2)$ memory, so it only suits a few thousand points
+(Table~\ref{tab:time}). The graph parameters and the number of clusters still have to be chosen by hand, since the eigengap
+fails to pick the correct $k$ in most experiments. The results also vary strongly with the data sample on Aniso, Moons and
+Circles (ARI standard deviation up to $0.26$). Finally, the experiments cover only small datasets and do not yet include the
+$\varepsilon$-neighborhood graph.
+
+\paragraph{Future work.}
+To handle tens of thousands of points, one can use sparse matrices with \texttt{eigsh} (Lanczos) or the Nyström
+approximation. Parameter selection could be made more automatic: a local $\sigma$ for each point \cite{zelnik2004self}, and
+choosing $k$ from relative gaps or from the stability of the solution. On the application side, a natural direction is image
+segmentation in the manner of Shi and Malik \cite{shi2000normalized}, together with a comparison against density-based
+algorithms such as DBSCAN.

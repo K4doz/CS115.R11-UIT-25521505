@@ -1,0 +1,114 @@
+\section{Thuật toán}
+\label{sec:algorithm}
+
+Mục~\ref{sec:graphcut} cho thấy nới lỏng RatioCut dẫn tới các vector riêng của $\Lap$, còn nới lỏng Ncut dẫn tới các
+vector riêng của $\Lrw$ hoặc $\Lsym$. Mỗi lựa chọn cho một biến thể của Spectral Clustering (Bảng~\ref{tab:variants}).
+Cả ba có chung một khung: dựng đồ thị, tính $k$ vector riêng, rồi chạy K-means trên các hàng của ma trận vector riêng.
+Thuật toán~\ref{alg:njw} trình bày biến thể NJW.
+
+\begin{algorithm}[H]
+\caption{Spectral Clustering (chuẩn hóa theo Ng--Jordan--Weiss \cite{ng2001spectral})}
+\label{alg:njw}
+\begin{algorithmic}[1]
+\Require Dữ liệu $x_1,\dots,x_n$, số cụm $k$, tham số đồ thị ($\sigma$ hoặc số láng giềng)
+\State Xây ma trận tương đồng $W$ theo \eqref{eq:gaussian} hoặc $k$-NN
+\State Tính $D$ và $\Lsym = I - D^{-1/2} W D^{-1/2}$
+\State Tính $U \in \R^{n\times k}$ có các cột là $k$ vector riêng trực chuẩn ứng với $k$ trị riêng nhỏ nhất của $\Lsym$
+\State Chuẩn hóa từng hàng của $U$ về độ dài $1$: $t_{ij} = u_{ij} / \big(\sum_{l=1}^{k} u_{il}^2\big)^{1/2}$, được $T$
+\State Chạy K-means trên các hàng $t_i\in\R^k$ của $T$
+\State \Return nhãn: $x_i$ thuộc cụm $j$ nếu hàng $t_i$ thuộc cụm $j$
+\end{algorithmic}
+\end{algorithm}
+
+Hai biến thể còn lại chỉ khác ở bước 2--4:
+\begin{itemize}
+  \item \textbf{Unnormalized} (nới lỏng RatioCut): lấy $k$ vector riêng ứng với $k$ trị riêng nhỏ nhất của $\Lap$, bỏ bước 4.
+  \item \textbf{Shi--Malik} (nới lỏng Ncut, dùng trực tiếp $H$): giải bài toán trị riêng suy rộng $\Lap u = \lambda D u$, bỏ bước 4.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{So sánh ba biến thể Spectral Clustering.}
+\label{tab:variants}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Biến thể & Ma trận & Bài toán nới lỏng & Tham khảo \\
+\midrule
+Unnormalized   & $\Lap$  & RatioCut & \cite{vonluxburg2007tutorial} \\
+Shi--Malik     & $\Lrw$  & Ncut     & \cite{shi2000normalized} \\
+Ng--Jordan--Weiss & $\Lsym$ + chuẩn hóa hàng & Ncut & \cite{ng2001spectral} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hai biến thể chuẩn hóa}
+\label{sec:row-normalize}
+
+\paragraph{Shi--Malik thực chất dùng $\Lrw$.}
+Theo Mệnh đề~\ref{prop:normalized} (ý~3), $\Lap u = \lambda D u \iff \Lrw u = \lambda u$, nên Shi--Malik chính là dùng
+vector riêng của $\Lrw$. Ta không tính $\Lrw$ trực tiếp vì nó không đối xứng; thay vào đó giải bài toán trị riêng suy rộng
+đối xứng $\Lap u = \lambda D u$ (hàm \texttt{scipy.linalg.eigh(L, D)}). Cách này ổn định về số học và trả về các vector riêng
+thỏa $H^\top D H = I$, đúng ràng buộc của bài toán nới lỏng \eqref{eq:relaxed-ncut}.
+
+\paragraph{Vì sao NJW phải chuẩn hóa hàng.}
+Xét trường hợp lý tưởng: đồ thị có đúng $k$ thành phần liên thông $A_1,\dots,A_k$. Theo Mệnh đề~\ref{prop:components-norm},
+không gian riêng ứng với trị riêng $0$ của $\Lsym$ được sinh bởi $D^{1/2}\one_{A_1},\dots,D^{1/2}\one_{A_k}$.
+Các vector này đôi một trực giao và $\|D^{1/2}\one_{A_j}\|^2 = \sum_{x_i \in A_j} d_i = \vol(A_j)$, nên
+$v_j = D^{1/2}\one_{A_j}/\sqrt{\vol(A_j)}$ là một cơ sở trực chuẩn. Bộ giải trị riêng có thể trả về bất kỳ cơ sở trực chuẩn
+nào của không gian này, tức $U = [v_1 \cdots v_k]\,R$ với $R$ trực giao. Gọi $r_j^\top$ là hàng thứ $j$ của $R$; khi đó hàng
+thứ $i$ của $U$, với $x_i \in A_j$, là
+\begin{equation}
+  u_i^\top = \sqrt{\frac{d_i}{\vol(A_j)}}\; r_j^\top .
+  \label{eq:row-U}
+\end{equation}
+Như vậy các điểm cùng cụm nằm trên cùng một tia theo hướng $r_j$, và các hướng $r_1,\dots,r_k$ trực chuẩn; nhưng độ dài
+$\sqrt{d_i/\vol(A_j)}$ phụ thuộc bậc của từng điểm. Các điểm bậc nhỏ (điểm ngoại lai, điểm ở rìa cụm) nằm gần gốc tọa độ,
+nơi tia của mọi cụm gần nhau, nên K-means dễ gán nhầm chúng. Chuẩn hóa hàng về độ dài $1$ khử đúng hệ số
+$\sqrt{d_i/\vol(A_j)}$: mọi điểm của $A_j$ được đưa về cùng một điểm $r_j$, và $k$ điểm $r_1,\dots,r_k$ đôi một cách nhau
+$\|r_j - r_l\| = \sqrt2$.
+
+Với $\Lap$ và $\Lrw$ không có vấn đề này: không gian riêng lý tưởng được sinh bởi chính các vector chỉ thị $\one_{A_j}$
+(Mệnh đề~\ref{prop:components} và~\ref{prop:components-norm}), nên các hàng của ma trận vector riêng vốn đã bằng nhau
+trong mỗi cụm. Hình~\ref{fig:embedding} ở Mục~\ref{sec:exp-embedding} minh họa điều này trên dữ liệu thật.
+
+\subsection{Chọn số cụm \texorpdfstring{$k$}{k}: eigengap heuristic}
+\label{sec:eigengap}
+Thuật toán~\ref{alg:njw} cần biết trước $k$. Mệnh đề~\ref{prop:components-norm} gợi ý một cách chọn: nếu đồ thị có đúng
+$k$ thành phần liên thông thì $\lambda_1 = \dots = \lambda_k = 0 < \lambda_{k+1}$. Khi các cụm chỉ \emph{gần} tách rời
+(có thêm một ít cạnh yếu nối giữa chúng), ma trận là một nhiễu loạn nhỏ của trường hợp lý tưởng: $k$ trị riêng đầu vẫn nhỏ,
+còn $\lambda_{k+1}$ vẫn tương đối lớn. Do đó ta chọn
+\begin{equation}
+  \hat k = \arg\max_{1 \le k \le k_{\max}} \, (\lambda_{k+1} - \lambda_k).
+  \label{eq:eigengap}
+\end{equation}
+Khoảng trống $\lambda_{k+1} - \lambda_k$ còn cho biết mức độ tin cậy của kết quả: theo định lý Davis--Kahan, độ lệch giữa
+không gian sinh bởi $k$ vector riêng đầu và không gian lý tưởng bị chặn trên bởi độ lớn của nhiễu loạn chia cho khoảng trống
+phổ \cite{vonluxburg2007tutorial}. Ngược lại, khi các cụm chồng lấn hoặc có hình dạng kéo dài, phổ tăng dần đều và không có
+khoảng trống rõ rệt; khi đó \eqref{eq:eigengap} kém tin cậy (kiểm chứng ở Mục~\ref{sec:exp-eigengap}).
+
+\subsection{Chọn tham số đồ thị}
+\label{sec:graph-params}
+Kết quả phụ thuộc mạnh vào đồ thị tương đồng. Von Luxburg \cite{vonluxburg2007tutorial} đưa ra một số quy tắc kinh nghiệm:
+\begin{itemize}
+  \item Đồ thị $k$-NN: chọn số láng giềng cỡ $\log n$, đủ để đồ thị liên thông nhưng không nối các cụm với nhau.
+        Đồ thị $k$-NN tự thích nghi với mật độ: vùng thưa vẫn có đủ cạnh.
+  \item Đồ thị Gaussian: $\sigma$ nên cùng cỡ với khoảng cách trung bình từ một điểm tới láng giềng gần thứ $\log n$ của nó.
+        $\sigma$ quá nhỏ làm đồ thị gần như vỡ thành nhiều mảnh; $\sigma$ quá lớn làm mọi điểm đều ``gần'' nhau và mất
+        cấu trúc cụm. Một $\sigma$ chung khó phù hợp khi các cụm có mật độ khác nhau; Zelnik-Manor và Perona
+        \cite{zelnik2004self} đề xuất dùng $\sigma_i$ riêng cho từng điểm, $w_{ij} = \exp\!\big(-\|x_i - x_j\|^2/(\sigma_i\sigma_j)\big)$.
+\end{itemize}
+Ảnh hưởng của hai tham số này được khảo sát ở Mục~\ref{sec:exp-sensitivity}.
+
+\subsection{Độ phức tạp}
+\label{sec:complexity}
+Với $n$ điểm trong $\R^d$ và $k$ cụm, cài đặt dùng ma trận đặc (dense) của đồ án gồm ba bước:
+\begin{itemize}
+  \item \emph{Dựng đồ thị:} ma trận khoảng cách tốn $O(n^2 d)$ thời gian và $O(n^2)$ bộ nhớ; đồ thị $k$-NN cần thêm
+        bước sắp xếp từng hàng, $O(n^2 \log n)$.
+  \item \emph{Phân rã trị riêng:} \texttt{scipy.linalg.eigh} tính toàn bộ $n$ trị riêng, tốn $O(n^3)$. Đây là bước đắt nhất khi $n$ lớn.
+  \item \emph{K-means:} chạy trên $n$ điểm trong $\R^k$, mỗi vòng lặp $O(nk^2)$, không đáng kể khi $k \ll n$.
+\end{itemize}
+Tổng cộng là $O(n^3)$ thời gian và $O(n^2)$ bộ nhớ, nên cài đặt này chỉ phù hợp với vài nghìn điểm (thời gian đo được ở
+Bảng~\ref{tab:time}). Với dữ liệu lớn, đồ thị $k$-NN là ma trận \emph{thưa} với khoảng $n \cdot k_{\mathrm{NN}}$ phần tử khác $0$.
+Khi đó chỉ cần $k$ vector riêng đầu, tính bằng phương pháp Lanczos (\texttt{scipy.sparse.linalg.eigsh}); mỗi vòng lặp chỉ cần
+một phép nhân ma trận thưa với vector, tốn $O(n \cdot k_{\mathrm{NN}})$.

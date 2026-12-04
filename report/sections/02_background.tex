@@ -1,0 +1,101 @@
+\section{Kiến thức nền tảng}
+\label{sec:background}
+
+\subsection{Đại số tuyến tính}
+
+\begin{theorem}[Định lý phổ]
+\label{thm:spectral}
+Mọi ma trận đối xứng $A \in \R^{n\times n}$ có $n$ trị riêng thực và tồn tại cơ sở
+trực chuẩn của $\R^n$ gồm các vector riêng của $A$, tức $A = U \Lambda U^\top$ với $U^\top U = I$.
+\end{theorem}
+
+\begin{definition}[Nửa xác định dương]
+$A$ đối xứng được gọi là nửa xác định dương nếu $x^\top A x \ge 0$ với mọi $x\in\R^n$.
+\end{definition}
+
+\begin{theorem}[Rayleigh--Ritz, Ky Fan]
+\label{thm:rayleigh}
+Cho $A \in \R^{n\times n}$ đối xứng với các trị riêng $\lambda_1 \le \dots \le \lambda_n$ và $1 \le k \le n$. Khi đó
+\begin{equation}
+  \min_{H \in \R^{n\times k},\; H^\top H = I_k} \tr(H^\top A H) = \sum_{i=1}^{k}\lambda_i,
+  \label{eq:kyfan}
+\end{equation}
+và cực tiểu đạt được khi các cột của $H$ là $k$ vector riêng trực chuẩn ứng với $k$ trị riêng nhỏ nhất.
+\end{theorem}
+
+\begin{proof}
+Theo Định lý~\ref{thm:spectral}, $A = U \Lambda U^\top$ với $U = [u_1, \dots, u_n]$ trực giao,
+$\Lambda = \operatorname{diag}(\lambda_1, \dots, \lambda_n)$ và $Au_i = \lambda_i u_i$.
+
+\textbf{Trường hợp $k = 1$ (thương Rayleigh).}
+Khi đó $H$ là một vector cột $h \in \R^n$ với $h^\top h = 1$. Biểu diễn $h$ trong cơ sở trực chuẩn $\{u_i\}$:
+\[
+  h = \sum_{i=1}^n c_i u_i, \qquad \sum_{i=1}^n c_i^2 = \|h\|^2 = 1.
+\]
+Do $u_i^\top u_j = \delta_{ij}$,
+\[
+  h^\top A h
+  = \Big(\sum_{i=1}^n c_i u_i\Big)^{\!\top} \Big(\sum_{j=1}^n c_j \lambda_j u_j\Big)
+  = \sum_{i=1}^n \lambda_i c_i^2
+  \;\ge\; \lambda_1 \sum_{i=1}^n c_i^2 = \lambda_1 .
+\]
+Dấu bằng xảy ra khi và chỉ khi $c_i = 0$ với mọi $i$ có $\lambda_i > \lambda_1$, tức $h$ là vector riêng đơn vị ứng với $\lambda_1$
+(chẳng hạn $h = u_1$).
+
+\textbf{Trường hợp tổng quát.}
+Đặt $Q = U^\top H \in \R^{n \times k}$. Khi đó $Q^\top Q = H^\top U U^\top H = H^\top H = I_k$, và
+\[
+  \begin{aligned}
+    \tr(H^\top A H) &= \tr(H^\top U \Lambda U^\top H) = \tr(Q^\top \Lambda Q) \\
+                    &= \sum_{i=1}^n \lambda_i \sum_{j=1}^k Q_{ij}^2 = \sum_{i=1}^n \lambda_i w_i,
+    \qquad w_i \coloneqq \sum_{j=1}^k Q_{ij}^2 .
+  \end{aligned}
+\]
+Các trọng số $w_i$ thỏa hai điều kiện:
+\begin{itemize}
+  \item $\sum_{i=1}^n w_i = \tr(Q^\top Q) = \tr(I_k) = k$;
+  \item $0 \le w_i \le 1$: bổ sung thêm $n-k$ cột để $Q$ thành ma trận trực giao $\tilde Q \in \R^{n\times n}$;
+        các hàng của $\tilde Q$ cũng trực chuẩn nên $w_i \le \sum_{j=1}^n \tilde Q_{ij}^2 = 1$.
+\end{itemize}
+Từ đó, dùng $\lambda_i \le \lambda_k$ khi $i \le k$, $\lambda_i \ge \lambda_{k+1}$ khi $i > k$ và $w_i - 1 \le 0$:
+\[
+  \sum_{i=1}^n \lambda_i w_i - \sum_{i=1}^k \lambda_i
+  = \sum_{i=1}^k \lambda_i (w_i - 1) + \sum_{i=k+1}^n \lambda_i w_i
+  \;\ge\; \lambda_k \sum_{i=1}^k (w_i - 1) + \lambda_{k+1} \sum_{i=k+1}^n w_i .
+\]
+Vì $\sum_{i=1}^n w_i = k$ nên $\sum_{i=1}^k (w_i - 1) = -\sum_{i=k+1}^n w_i$, do đó vế phải bằng
+\[
+  (\lambda_{k+1} - \lambda_k) \sum_{i=k+1}^n w_i \;\ge\; 0
+\]
+(với $k = n$ thì tổng này rỗng, bất đẳng thức hiển nhiên).
+Vậy $\tr(H^\top A H) \ge \sum_{i=1}^k \lambda_i$.
+
+Cuối cùng, với $H = [u_1, \dots, u_k]$ ta có $H^\top H = I_k$ và $H^\top A H = \operatorname{diag}(\lambda_1,\dots,\lambda_k)$,
+nên $\tr(H^\top A H) = \sum_{i=1}^k \lambda_i$: cận dưới đạt được. Mọi $H = [u_1, \dots, u_k]\,R$ với
+$R \in \R^{k\times k}$ trực giao cũng là nghiệm, vì $\tr(R^\top M R) = \tr(M)$.
+\end{proof}
+
+\begin{remark}
+Nghiệm của \eqref{eq:kyfan} chỉ xác định đến một phép quay $R$: định lý xác định \emph{không gian} sinh bởi các cột của $H$,
+không xác định từng vector. Đây là lý do ở Mục~\ref{sec:algorithm} ta cần K-means để đọc ra nhãn cụm từ các hàng của $H$.
+\end{remark}
+
+\subsection{Đồ thị tương đồng}
+
+\begin{definition}[Đồ thị có trọng số]
+Cho tập điểm $\{x_1,\dots,x_n\}$. Đồ thị tương đồng $G=(V,E)$ có ma trận kề
+$W = (w_{ij})$ với $w_{ij} = w_{ji} \ge 0$ và $w_{ii} = 0$. Bậc của đỉnh $i$ là $d_i = \sum_j w_{ij}$,
+$D = \operatorname{diag}(d_1,\dots,d_n)$. Với $A \subset V$: $\vol(A) = \sum_{i\in A} d_i$.
+\end{definition}
+
+Ba cách xây dựng đồ thị thường dùng:
+\begin{itemize}
+  \item \textbf{Đồ thị $\varepsilon$-neighborhood}: nối $i,j$ nếu $\|x_i-x_j\| < \varepsilon$.
+  \item \textbf{Đồ thị $k$-nearest neighbor ($k$-NN)}: nối $i,j$ nếu một điểm thuộc $k_{\mathrm{NN}}$ láng giềng gần nhất
+        của điểm kia (ký hiệu $k_{\mathrm{NN}}$ để phân biệt với số cụm $k$).
+  \item \textbf{Đồ thị đầy đủ với trọng số Gaussian}:
+  \begin{equation}
+    w_{ij} = \exp\!\left(-\frac{\|x_i-x_j\|^2}{2\sigma^2}\right) \quad (i \ne j).
+    \label{eq:gaussian}
+  \end{equation}
+\end{itemize}

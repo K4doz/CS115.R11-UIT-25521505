@@ -1,0 +1,248 @@
+\section{Thực nghiệm}
+\label{sec:experiments}
+
+\subsection{Thiết lập}
+\label{sec:setup}
+
+\paragraph{Dữ liệu.} Gồm 5 bộ giả lập sinh bằng \texttt{scikit-learn} và 3 bộ dữ liệu thật có sẵn trong thư viện
+(Bảng~\ref{tab:datasets}). Ba bộ Blobs, Varied, Aniso dùng chung ba tâm cố định nên có cùng độ khó ở mọi seed. Mọi bộ được
+chuẩn hóa về trung bình $0$, phương sai $1$ theo từng chiều; riêng Digits chỉ chia cho $16$ để đưa giá trị điểm ảnh về $[0,1]$.
+
+\begin{table}[htbp]
+\centering
+\caption{Các bộ dữ liệu. $n$: số điểm, $d$: số chiều, $k$: số cụm thật.}
+\label{tab:datasets}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Dữ liệu & $n$ & $d$ & $k$ & Mô tả \\
+\midrule
+Blobs   & 500  & 2  & 3  & 3 cụm Gauss đẳng hướng, độ lệch chuẩn $1.0$ (trường hợp dễ) \\
+Varied  & 500  & 2  & 3  & 3 cụm Gauss với độ lệch chuẩn khác nhau: $1.0$, $2.5$, $0.5$ \\
+Aniso   & 500  & 2  & 3  & Blobs sau một phép biến đổi tuyến tính kéo dãn \\
+Moons   & 500  & 2  & 2  & Hai nửa vầng trăng, noise $= 0.1$ \\
+Circles & 500  & 2  & 2  & Hai đường tròn đồng tâm, noise $= 0.07$, tỉ lệ bán kính $0.5$ \\
+Iris    & 150  & 4  & 3  & 3 loài hoa diên vĩ \\
+Wine    & 178  & 13 & 3  & 3 loại rượu vang, thành phần hóa học \\
+Digits  & 1797 & 64 & 10 & Ảnh chữ số viết tay $8\times 8$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Phương pháp.} K-means (\texttt{sklearn}, $10$ lần khởi tạo) và ba biến thể ở Bảng~\ref{tab:variants}, tự cài đặt.
+Trừ khi nói khác, mọi biến thể dùng chung đồ thị $k$-NN đối xứng với $10$ láng giềng (nối $i$, $j$ nếu một điểm thuộc
+$10$ láng giềng gần nhất của điểm kia, trọng số $1$). Bước làm tròn là K-means với $10$ lần khởi tạo.
+
+\paragraph{Độ đo.} Có nhãn thật $y$ nên dùng hai độ đo ngoài. \emph{Adjusted Rand Index} (ARI) là tỉ lệ cặp điểm được
+xếp nhất quán (cùng cụm ở cả hai cách chia, hoặc khác cụm ở cả hai), đã hiệu chỉnh theo kỳ vọng khi gán ngẫu nhiên:
+ARI $= 1$ khi trùng khớp hoàn toàn, $\approx 0$ khi không tốt hơn ngẫu nhiên. \emph{Normalized Mutual Information}
+$\mathrm{NMI}(Y, C) = 2\,I(Y; C) / (H(Y) + H(C)) \in [0, 1]$, với $I$ là thông tin tương hỗ và $H$ là entropy.
+Cả hai không phụ thuộc vào việc đặt tên cụm.
+
+\paragraph{Tái lập.} Mỗi thí nghiệm lặp lại với $10$ seed ($42$ đến $51$): dữ liệu giả lập được sinh lại và K-means được
+khởi tạo theo seed. Bảng ghi trung bình $\pm$ độ lệch chuẩn. Môi trường: Python 3.14, NumPy 2.5, SciPy 1.18,
+scikit-learn 1.9, CPU Intel Core i7-14700HX; khi đo thời gian, số luồng tính toán được giới hạn ở $8$
+(\texttt{OMP\_NUM\_THREADS=8}). Mỗi bảng, hình được sinh bởi một script trong \texttt{code/experiments/};
+lệnh chạy nằm trong \texttt{README.md}.
+
+\subsection{Kiểm chứng cài đặt}
+\label{sec:exp-verify}
+Có hai lớp kiểm chứng. Thứ nhất, cả $7$ kiểm thử tự động trong \nolinkurl{code/tests/test_spectral.py} đều vượt qua,
+xác nhận cài đặt thỏa mãn các tính chất lý thuyết: công thức \eqref{eq:quadform}; $\Lap$, $\Lsym$ nửa xác định dương với
+trị riêng nhỏ nhất bằng $0$ (Mệnh đề~\ref{prop:L}); bội của trị riêng $0$ bằng số thành phần liên thông
+(Mệnh đề~\ref{prop:components}); $\Lrw$ và $\Lsym$ cùng phổ (Mệnh đề~\ref{prop:normalized}); các hàng của NJW có độ dài $1$;
+và chỉ số chọn $k$ trong \eqref{eq:eigengap}.
+
+Thứ hai, so với \texttt{sklearn.cluster.SpectralClustering} chạy trên \emph{cùng} ma trận $W$
+(\texttt{affinity="precomputed"}). Bảng~\ref{tab:sklearn} cho thấy nhãn của sklearn trùng hoàn toàn với Shi--Malik
+(ARI $= 1$ ở cả $80$ lần chạy), chứ không trùng với NJW. Lý do: sklearn tính vector riêng $x$ của $\Lsym$ rồi trả về
+$D^{-1/2} x$, theo Mệnh đề~\ref{prop:normalized} (ý~2) đó chính là vector riêng của $\Lrw$, và không chuẩn hóa hàng.
+
+\begin{table}[htbp]
+\centering
+\caption{ARI giữa nhãn của sklearn và nhãn của từng biến thể tự cài (trung bình 10 seed).}
+\label{tab:sklearn}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Dữ liệu & Unnormalized & Shi--Malik & NJW \\
+\midrule
+Blobs   & 1.000 & 1.000 & 1.000 \\
+Varied  & 0.999 & 1.000 & 0.989 \\
+Aniso   & 0.996 & 1.000 & 0.950 \\
+Moons   & 1.000 & 1.000 & 0.965 \\
+Circles & 0.995 & 1.000 & 0.938 \\
+Iris    & 1.000 & 1.000 & 0.920 \\
+Wine    & 1.000 & 1.000 & 0.984 \\
+Digits  & 0.999 & 1.000 & 0.877 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{So sánh các phương pháp}
+\label{sec:exp-compare}
+
+\begin{table}[H]
+\centering
+\caption{ARI (trung bình $\pm$ độ lệch chuẩn trên 10 seed), đồ thị $k$-NN 10 láng giềng. In đậm: cao nhất mỗi dòng.}
+\label{tab:ari}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Dữ liệu & K-means & Unnormalized & Shi--Malik & NJW \\
+\midrule
+Blobs   & \textbf{0.995} $\pm$ 0.006 & \textbf{0.995} $\pm$ 0.006 & \textbf{0.995} $\pm$ 0.006 & \textbf{0.995} $\pm$ 0.006 \\
+Varied  & 0.774 $\pm$ 0.029 & 0.884 $\pm$ 0.043 & 0.884 $\pm$ 0.043 & \textbf{0.892} $\pm$ 0.031 \\
+Aniso   & 0.582 $\pm$ 0.022 & 0.839 $\pm$ 0.169 & 0.838 $\pm$ 0.172 & \textbf{0.870} $\pm$ 0.138 \\
+Moons   & 0.482 $\pm$ 0.023 & 0.811 $\pm$ 0.160 & 0.811 $\pm$ 0.160 & \textbf{0.840} $\pm$ 0.156 \\
+Circles & $-0.002$ $\pm$ 0.000 & 0.873 $\pm$ 0.257 & 0.877 $\pm$ 0.253 & \textbf{0.933} $\pm$ 0.202 \\
+Iris    & \textbf{0.615} $\pm$ 0.011 & 0.591 $\pm$ 0.000 & 0.591 $\pm$ 0.000 & 0.602 $\pm$ 0.000 \\
+Wine    & \textbf{0.897} $\pm$ 0.000 & 0.896 $\pm$ 0.000 & 0.896 $\pm$ 0.000 & 0.880 $\pm$ 0.000 \\
+Digits  & 0.667 $\pm$ 0.003 & 0.757 $\pm$ 0.000 & 0.757 $\pm$ 0.000 & \textbf{0.823} $\pm$ 0.007 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{NMI (trung bình $\pm$ độ lệch chuẩn trên 10 seed), cùng thiết lập với Bảng~\ref{tab:ari}.}
+\label{tab:nmi}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Dữ liệu & K-means & Unnormalized & Shi--Malik & NJW \\
+\midrule
+Blobs   & \textbf{0.990} $\pm$ 0.011 & \textbf{0.990} $\pm$ 0.010 & \textbf{0.990} $\pm$ 0.010 & \textbf{0.990} $\pm$ 0.010 \\
+Varied  & 0.766 $\pm$ 0.022 & 0.861 $\pm$ 0.038 & 0.861 $\pm$ 0.038 & \textbf{0.867} $\pm$ 0.030 \\
+Aniso   & 0.587 $\pm$ 0.018 & 0.836 $\pm$ 0.141 & 0.836 $\pm$ 0.143 & \textbf{0.860} $\pm$ 0.121 \\
+Moons   & 0.384 $\pm$ 0.021 & 0.778 $\pm$ 0.176 & 0.778 $\pm$ 0.176 & \textbf{0.806} $\pm$ 0.178 \\
+Circles & 0.000 $\pm$ 0.000 & 0.884 $\pm$ 0.231 & 0.888 $\pm$ 0.228 & \textbf{0.940} $\pm$ 0.180 \\
+Iris    & \textbf{0.656} $\pm$ 0.007 & 0.629 $\pm$ 0.000 & 0.629 $\pm$ 0.000 & 0.650 $\pm$ 0.000 \\
+Wine    & 0.876 $\pm$ 0.000 & \textbf{0.877} $\pm$ 0.000 & \textbf{0.877} $\pm$ 0.000 & 0.861 $\pm$ 0.000 \\
+Digits  & 0.742 $\pm$ 0.002 & 0.854 $\pm$ 0.000 & 0.854 $\pm$ 0.000 & \textbf{0.875} $\pm$ 0.006 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Từ Bảng~\ref{tab:ari} và~\ref{tab:nmi}:
+\begin{itemize}
+  \item \textbf{Spectral vượt K-means khi cụm không lồi hoặc không đẳng hướng.} Trên Moons, Circles, Aniso, Varied,
+        cả ba biến thể đều hơn K-means; rõ nhất là Circles, nơi K-means có ARI $\approx 0$ còn NJW đạt $0.933$.
+        Trên Blobs, giả định của K-means đúng nên mọi phương pháp như nhau ($0.995$).
+  \item \textbf{Trên dữ liệu thật, ưu thế không còn đồng đều.} Spectral tốt hơn rõ trên Digits ($0.823$ so với $0.667$),
+        nhưng thua nhẹ K-means trên Iris và Wine (chênh không quá $0.025$ ARI). Các cụm trong Iris, Wine gần với dạng
+        ``quả cầu'', đúng giả định của K-means.
+  \item \textbf{Unnormalized và Shi--Malik gần như trùng nhau.} Đồ thị $k$-NN có bậc mọi đỉnh ít nhất $10$ và chênh lệch
+        không nhiều. Nếu mọi đỉnh có cùng bậc $d$ thì $\Lrw = \Lap/d$, hai ma trận có cùng vector riêng; bậc càng đều thì hai
+        biến thể càng giống nhau. Khác biệt thật sự giữa các biến thể chỉ lộ ra khi bậc chênh lệch nhiều (Mục~\ref{sec:exp-sensitivity}).
+  \item \textbf{NJW cao nhất trong ba biến thể ở 6/8 bộ}, bằng nhau trên Blobs và thấp hơn trên Wine.
+  \item \textbf{Độ lệch chuẩn lớn trên Aniso, Moons, Circles.} Sai số của Spectral thay đổi đột ngột theo mẫu dữ liệu:
+        chỉ vài cạnh nối nhầm hai cụm cũng đủ làm lát cắt tối ưu đổi hẳn. Ví dụ trên Circles, NJW đạt
+        ARI $\ge 0.95$ ở $9/10$ seed nhưng seed còn lại chỉ $0.33$; trên Moons, NJW đạt ARI $\ge 0.95$ ở $4/10$ seed.
+\end{itemize}
+
+\paragraph{Thời gian chạy.} Bảng~\ref{tab:time} so sánh hai bộ có kích thước khác nhau. Spectral chậm hơn K-means khoảng $5$--$8$ lần trên
+Moons và $18$--$23$ lần trên Digits, vì thời gian tăng nhanh theo $n$ do bước phân rã trị riêng đầy đủ $O(n^3)$
+(Mục~\ref{sec:complexity}). Sklearn dùng ARPACK chỉ tính $k$ vector riêng nên nhanh gấp khoảng hai lần cài đặt của ta trên
+Digits. Thời gian đo trên laptop có nhiễu, nên bảng ghi thời gian nhỏ nhất trong $10$ lần chạy; các con số chủ yếu dùng để
+so sánh tương đối giữa các phương pháp và theo $n$.
+
+\begin{table}[H]
+\centering
+\caption{Thời gian chạy (giây, nhỏ nhất trong 10 lần) cho toàn bộ quy trình, kể cả dựng đồ thị.}
+\label{tab:time}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Dữ liệu & K-means & Unnormalized & Shi--Malik & NJW & sklearn \\
+\midrule
+Moons ($n = 500$)   & 0.016 & 0.131 & 0.083 & 0.088 & 0.047 \\
+Digits ($n = 1797$) & 0.037 & 0.829 & 0.665 & 0.815 & 0.351 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Phổ trị riêng và eigengap}
+\label{sec:exp-eigengap}
+
+\begin{figure}[H]
+  \centering
+  % Sinh bởi: code/experiments/02_eigengap.py
+  \includegraphics[width=\textwidth]{eigengap.png}
+  \caption{16 trị riêng nhỏ nhất của $\Lsym$ (đồ thị $k$-NN, seed 42). Đường đỏ: số cụm thật; đường xanh lá: $k$ chọn bằng
+  \eqref{eq:eigengap} với $k_{\max} = 15$.}
+  \label{fig:eigengap}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Số cụm chọn bằng eigengap \eqref{eq:eigengap}, $k_{\max} = 15$.}
+\label{tab:eigengap}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Dữ liệu & $k$ thật & $\hat k$ (seed 42) & Số seed chọn đúng \\
+\midrule
+Blobs   & 3  & 11 & 1/10 \\
+Varied  & 3  & 11 & 1/10 \\
+Aniso   & 3  & 15 & 0/10 \\
+Moons   & 2  & 10 & 0/10 \\
+Circles & 2  & 12 & 0/10 \\
+Iris    & 3  & 10 & 0/10 \\
+Wine    & 3  & 3  & 10/10 \\
+Digits  & 10 & 11 & 0/10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả cho thấy quy tắc \eqref{eq:eigengap} \emph{kém tin cậy} trên đồ thị $k$-NN: chỉ chọn đúng trên Wine.
+Tuy nhiên Hình~\ref{fig:eigengap} cho thấy phổ vẫn chứa thông tin về cụm. Trên Blobs có đúng $3$ trị riêng gần $0$ rồi một
+bước nhảy, khớp Mệnh đề~\ref{prop:components-norm}; trên Moons có $2$ trị riêng gần $0$. Trên Iris cũng chỉ có $2$ trị riêng gần
+$0$: loài \emph{setosa} tách hẳn, còn hai loài kia chồng lấn, nên nhìn từ dữ liệu Iris giống $2$ cụm hơn $3$. Vấn đề nằm ở chỗ
+phổ của đồ thị $k$-NN thưa tăng đều và tăng nhanh dần, nên các khoảng trống ở chỉ số lớn (giữa các trị riêng ``bên trong''
+từng cụm) lại lớn hơn khoảng trống sau $\lambda_k$. Muốn dùng eigengap cần thu hẹp $k_{\max}$, dùng khoảng trống tương đối,
+hoặc kết hợp với hiểu biết về dữ liệu.
+
+\subsection{Độ nhạy theo cách xây đồ thị}
+\label{sec:exp-sensitivity}
+
+\begin{figure}[H]
+  \centering
+  % Sinh bởi: code/experiments/05_sensitivity.py
+  \includegraphics[width=\textwidth]{sensitivity.png}
+  \caption{ARI theo tham số đồ thị (trung bình $\pm$ độ lệch chuẩn trên 5 seed). Hàng trên: đồ thị Gaussian theo $\sigma$;
+  hàng dưới: đồ thị $k$-NN theo số láng giềng. Đường nét đứt: K-means.}
+  \label{fig:sensitivity}
+\end{figure}
+
+Hình~\ref{fig:sensitivity} cho thấy:
+\begin{itemize}
+  \item \textbf{$\sigma$ chỉ tốt trong một khoảng hẹp.} Trên Moons, cả ba biến thể đạt ARI $\ge 0.99$ với
+        $\sigma \in [0.08,\, 0.2]$; trên Circles đạt $1.00$ với $\sigma \in [0.05,\, 0.13]$. Khi $\sigma$ lớn, các điểm ở
+        hai cụm đều ``gần'' nhau nên đồ thị mất cấu trúc cụm: Circles rơi về ARI $\approx 0$ từ $\sigma \approx 0.32$, Moons
+        giảm dần về mức của K-means từ $\sigma \approx 0.5$. Khi $\sigma$ quá nhỏ, phần lớn trọng số gần bằng $0$ và kết quả
+        cũng sụp đổ.
+  \item \textbf{Khi bậc chênh lệch nhiều, các biến thể khác nhau rõ.} Trên Varied với đồ thị Gaussian, cụm đặc có bậc rất lớn
+        còn cụm thưa có bậc nhỏ. Unnormalized không vượt quá ARI $0.57$, Shi--Malik đạt tối đa $0.83$, còn NJW đạt $0.90$
+        tại $\sigma = 0.2$. Đây là lý do thực nghiệm để ưu tiên các biến thể chuẩn hóa (Ncut cân bằng theo $\vol(A)$ chứ không
+        theo $|A|$), đúng như khuyến nghị của \cite{vonluxburg2007tutorial}. Trên Moons và Circles, NJW cũng chịu được
+        $\sigma$ nhỏ tốt hơn hai biến thể còn lại.
+  \item \textbf{Đồ thị $k$-NN ổn định hơn nhưng không phải lúc nào cũng tốt nhất.} Trên Varied, mọi biến thể đạt ARI
+        $0.87$--$0.90$ với $7$ đến $30$ láng giềng, và ba biến thể gần như trùng nhau (bậc đều hơn). Trên Circles,
+        $10$--$20$ láng giềng cho ARI gần $1$, nhưng từ $30$ láng giềng đồ thị nối hai vòng tròn và ARI về $0$.
+        Trên Moons, đồ thị $k$-NN đạt cao nhất khoảng $0.83$ (với $5$ láng giềng, trung bình $5$ seed), thấp hơn mức
+        $\ge 0.99$ của đồ thị Gaussian khi chọn đúng $\sigma$.
+\end{itemize}
+
+\subsection{Không gian embedding}
+\label{sec:exp-embedding}
+
+\begin{figure}[H]
+  \centering
+  % Sinh bởi: code/experiments/06_embedding.py
+  \includegraphics[width=\textwidth]{embedding.png}
+  \caption{Các hàng của ma trận vector riêng ($k = 2$) trên Moons (seed 42), đồ thị Gaussian $\sigma = 0.2$.
+  Màu là nhãn thật.}
+  \label{fig:embedding}
+\end{figure}
+
+Hình~\ref{fig:embedding} kiểm chứng phân tích ở Mục~\ref{sec:row-normalize}. Với $\sigma = 0.2$, bậc các đỉnh dao động từ
+$1.31$ đến $28.11$. Ở hình trái, các hàng của $U$ (vector riêng của $\Lsym$) xếp dọc hai tia, đúng như \eqref{eq:row-U};
+độ dài hàng $\|u_i\|$ có hệ số tương quan $0.94$ với $\sqrt{d_i}$, và các điểm bậc nhỏ nằm gần gốc. Ở hình giữa, sau khi
+chuẩn hóa hàng, mỗi cụm co lại thành một cung ngắn trên đường tròn đơn vị, hai cung cách xa nhau. Ở hình phải, vector riêng
+thứ nhất của $\Lrw$ là vector hằng (tỉ lệ với $\one$, Mệnh đề~\ref{prop:normalized}, ý~4), còn vector thứ hai tách hai cụm theo dấu, giống
+vector Fiedler ở Mục~\ref{sec:relax-k2}; Shi--Malik không cần chuẩn hóa hàng.

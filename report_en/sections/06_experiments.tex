@@ -1,0 +1,255 @@
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+\label{sec:setup}
+
+\paragraph{Data.} We use 5 synthetic datasets generated with \texttt{scikit-learn} and 3 real datasets shipped with the
+library (Table~\ref{tab:datasets}). Blobs, Varied and Aniso share three fixed centers, so their difficulty is the same for
+every seed. Every dataset is standardized to zero mean and unit variance per feature, except Digits, which is only divided
+by $16$ to map pixel values to $[0,1]$.
+
+\begin{table}[htbp]
+\centering
+\caption{Datasets. $n$: number of points, $d$: dimension, $k$: true number of clusters.}
+\label{tab:datasets}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Dataset & $n$ & $d$ & $k$ & Description \\
+\midrule
+Blobs   & 500  & 2  & 3  & 3 isotropic Gaussian clusters, std.\ $1.0$ (easy case) \\
+Varied  & 500  & 2  & 3  & 3 Gaussian clusters, std.\ $1.0$, $2.5$, $0.5$ \\
+Aniso   & 500  & 2  & 3  & Blobs after a stretching linear transformation \\
+Moons   & 500  & 2  & 2  & Two half-moons, noise $= 0.1$ \\
+Circles & 500  & 2  & 2  & Two concentric circles, noise $= 0.07$, radii ratio $0.5$ \\
+Iris    & 150  & 4  & 3  & 3 species of iris flowers \\
+Wine    & 178  & 13 & 3  & 3 wine cultivars, chemical composition \\
+Digits  & 1797 & 64 & 10 & $8\times 8$ images of handwritten digits \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Methods.} K-means (\texttt{sklearn}, $10$ initializations) and the three variants of Table~\ref{tab:variants},
+implemented by us. Unless stated otherwise, all variants use the same symmetric $k$-NN graph with $10$ neighbors (connect
+$i$, $j$ if one point is among the $10$ nearest neighbors of the other, with weight $1$). The rounding step is K-means with
+$10$ initializations.
+
+\paragraph{Metrics.} Ground-truth labels $y$ are available, so we use two external metrics. The \emph{Adjusted Rand Index}
+(ARI) is the fraction of point pairs treated consistently (same cluster in both partitions, or different clusters in both),
+corrected for the expected value under random assignment: ARI $= 1$ for a perfect match and $\approx 0$ when no better than
+chance. The \emph{Normalized Mutual Information} is $\mathrm{NMI}(Y, C) = 2\,I(Y; C) / (H(Y) + H(C)) \in [0, 1]$, where $I$
+is the mutual information and $H$ the entropy. Both are invariant to renaming the clusters.
+
+\paragraph{Reproducibility.} Each experiment is repeated with $10$ seeds ($42$ to $51$): the synthetic data are regenerated
+and K-means is initialized according to the seed. Tables report mean $\pm$ standard deviation. Environment: Python 3.14,
+NumPy 2.5, SciPy 1.18, scikit-learn 1.9, Intel Core i7-14700HX CPU; for timing, the number of compute threads is limited to
+$8$ (\texttt{OMP\_NUM\_THREADS=8}). Every table and figure is produced by a script in \texttt{code/experiments/}; the
+commands are listed in \texttt{README.md}.
+
+\subsection{Verifying the implementation}
+\label{sec:exp-verify}
+There are two layers of verification. First, all $7$ automated tests in \nolinkurl{code/tests/test_spectral.py} pass,
+confirming that the implementation satisfies the theoretical properties: formula \eqref{eq:quadform}; $\Lap$, $\Lsym$ are
+positive semidefinite with smallest eigenvalue $0$ (Proposition~\ref{prop:L}); the multiplicity of the eigenvalue $0$ equals
+the number of connected components (Proposition~\ref{prop:components}); $\Lrw$ and $\Lsym$ have the same spectrum
+(Proposition~\ref{prop:normalized}); the NJW rows have unit length; and \texttt{eigengap\_k} returns the index given by \eqref{eq:eigengap}.
+
+Second, we compare against \texttt{sklearn.cluster.SpectralClustering} run on the \emph{same} matrix $W$
+(\texttt{affinity="precomputed"}). Table~\ref{tab:sklearn} shows that sklearn's labels coincide exactly with Shi--Malik
+(ARI $= 1$ in all $80$ runs), not with NJW. The reason: sklearn computes the eigenvectors $x$ of $\Lsym$ and returns
+$D^{-1/2} x$, which by Proposition~\ref{prop:normalized} (item~2) are exactly eigenvectors of $\Lrw$, without row
+normalization.
+
+\begin{table}[htbp]
+\centering
+\caption{ARI between sklearn's labels and those of each of our variants (mean over 10 seeds).}
+\label{tab:sklearn}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Dataset & Unnormalized & Shi--Malik & NJW \\
+\midrule
+Blobs   & 1.000 & 1.000 & 1.000 \\
+Varied  & 0.999 & 1.000 & 0.989 \\
+Aniso   & 0.996 & 1.000 & 0.950 \\
+Moons   & 1.000 & 1.000 & 0.965 \\
+Circles & 0.995 & 1.000 & 0.938 \\
+Iris    & 1.000 & 1.000 & 0.920 \\
+Wine    & 1.000 & 1.000 & 0.984 \\
+Digits  & 0.999 & 1.000 & 0.877 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparing the methods}
+\label{sec:exp-compare}
+
+\begin{table}[H]
+\centering
+\caption{ARI (mean $\pm$ standard deviation over 10 seeds), $k$-NN graph with 10 neighbors. Bold: best in each row.}
+\label{tab:ari}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Dataset & K-means & Unnormalized & Shi--Malik & NJW \\
+\midrule
+Blobs   & \textbf{0.995} $\pm$ 0.006 & \textbf{0.995} $\pm$ 0.006 & \textbf{0.995} $\pm$ 0.006 & \textbf{0.995} $\pm$ 0.006 \\
+Varied  & 0.774 $\pm$ 0.029 & 0.884 $\pm$ 0.043 & 0.884 $\pm$ 0.043 & \textbf{0.892} $\pm$ 0.031 \\
+Aniso   & 0.582 $\pm$ 0.022 & 0.839 $\pm$ 0.169 & 0.838 $\pm$ 0.172 & \textbf{0.870} $\pm$ 0.138 \\
+Moons   & 0.482 $\pm$ 0.023 & 0.811 $\pm$ 0.160 & 0.811 $\pm$ 0.160 & \textbf{0.840} $\pm$ 0.156 \\
+Circles & $-0.002$ $\pm$ 0.000 & 0.873 $\pm$ 0.257 & 0.877 $\pm$ 0.253 & \textbf{0.933} $\pm$ 0.202 \\
+Iris    & \textbf{0.615} $\pm$ 0.011 & 0.591 $\pm$ 0.000 & 0.591 $\pm$ 0.000 & 0.602 $\pm$ 0.000 \\
+Wine    & \textbf{0.897} $\pm$ 0.000 & 0.896 $\pm$ 0.000 & 0.896 $\pm$ 0.000 & 0.880 $\pm$ 0.000 \\
+Digits  & 0.667 $\pm$ 0.003 & 0.757 $\pm$ 0.000 & 0.757 $\pm$ 0.000 & \textbf{0.823} $\pm$ 0.007 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{NMI (mean $\pm$ standard deviation over 10 seeds), same setup as Table~\ref{tab:ari}.}
+\label{tab:nmi}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Dataset & K-means & Unnormalized & Shi--Malik & NJW \\
+\midrule
+Blobs   & \textbf{0.990} $\pm$ 0.011 & \textbf{0.990} $\pm$ 0.010 & \textbf{0.990} $\pm$ 0.010 & \textbf{0.990} $\pm$ 0.010 \\
+Varied  & 0.766 $\pm$ 0.022 & 0.861 $\pm$ 0.038 & 0.861 $\pm$ 0.038 & \textbf{0.867} $\pm$ 0.030 \\
+Aniso   & 0.587 $\pm$ 0.018 & 0.836 $\pm$ 0.141 & 0.836 $\pm$ 0.143 & \textbf{0.860} $\pm$ 0.121 \\
+Moons   & 0.384 $\pm$ 0.021 & 0.778 $\pm$ 0.176 & 0.778 $\pm$ 0.176 & \textbf{0.806} $\pm$ 0.178 \\
+Circles & 0.000 $\pm$ 0.000 & 0.884 $\pm$ 0.231 & 0.888 $\pm$ 0.228 & \textbf{0.940} $\pm$ 0.180 \\
+Iris    & \textbf{0.656} $\pm$ 0.007 & 0.629 $\pm$ 0.000 & 0.629 $\pm$ 0.000 & 0.650 $\pm$ 0.000 \\
+Wine    & 0.876 $\pm$ 0.000 & \textbf{0.877} $\pm$ 0.000 & \textbf{0.877} $\pm$ 0.000 & 0.861 $\pm$ 0.000 \\
+Digits  & 0.742 $\pm$ 0.002 & 0.854 $\pm$ 0.000 & 0.854 $\pm$ 0.000 & \textbf{0.875} $\pm$ 0.006 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+From Tables~\ref{tab:ari} and~\ref{tab:nmi}:
+\begin{itemize}
+  \item \textbf{Spectral beats K-means when clusters are non-convex or anisotropic.} On Moons, Circles, Aniso and Varied,
+        all three variants outperform K-means; the clearest case is Circles, where K-means has ARI $\approx 0$ while NJW
+        reaches $0.933$. On Blobs, the assumptions of K-means hold and all methods tie ($0.995$).
+  \item \textbf{On real data, the advantage is no longer uniform.} Spectral is clearly better on Digits ($0.823$ vs.\
+        $0.667$) but slightly worse than K-means on Iris and Wine (by at most $0.025$ ARI). The clusters of Iris and Wine are
+        close to ``ball-shaped'', matching the assumptions of K-means.
+  \item \textbf{Unnormalized and Shi--Malik almost coincide.} In the $k$-NN graph every vertex has degree at least $10$ and
+        the degrees vary little. If all vertices had the same degree $d$, then $\Lrw = \Lap/d$ and the two matrices would
+        have the same eigenvectors; the more uniform the degrees, the more alike the two variants. Real differences between
+        the variants only appear when degrees vary a lot (Section~\ref{sec:exp-sensitivity}).
+  \item \textbf{NJW is the best of the three variants on 6/8 datasets}, tied on Blobs and worse on Wine.
+  \item \textbf{Large standard deviations on Aniso, Moons, Circles.} The error of Spectral changes abruptly with the data
+        sample: a few edges wrongly joining two clusters are enough to change the optimal cut completely. For example, on
+        Circles NJW reaches ARI $\ge 0.95$ on $9/10$ seeds but only $0.33$ on the remaining one; on Moons, NJW reaches
+        ARI $\ge 0.95$ on $4/10$ seeds.
+\end{itemize}
+
+\paragraph{Running time.} Table~\ref{tab:time} compares two datasets of different sizes. Spectral is about $5$--$8$ times
+slower than K-means on Moons and $18$--$23$ times slower on Digits, because the time grows quickly with $n$ due to the full
+$O(n^3)$ eigendecomposition (Section~\ref{sec:complexity}). Sklearn uses ARPACK to compute only $k$ eigenvectors, so it is
+about twice as fast as our implementation on Digits. Timings on a laptop are noisy, so the table reports the minimum over
+$10$ runs; the numbers are mainly meant for relative comparison between methods and across $n$.
+
+\begin{table}[H]
+\centering
+\caption{Running time (seconds, minimum over 10 runs) of the whole pipeline, including graph construction.}
+\label{tab:time}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Dataset & K-means & Unnormalized & Shi--Malik & NJW & sklearn \\
+\midrule
+Moons ($n = 500$)   & 0.016 & 0.131 & 0.083 & 0.088 & 0.047 \\
+Digits ($n = 1797$) & 0.037 & 0.829 & 0.665 & 0.815 & 0.351 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Spectrum and eigengap}
+\label{sec:exp-eigengap}
+
+\begin{figure}[H]
+  \centering
+  % Generated by: REPORT_LANG=en python code/experiments/02_eigengap.py
+  \includegraphics[width=\textwidth]{eigengap.png}
+  \caption{The 16 smallest eigenvalues of $\Lsym$ ($k$-NN graph, seed 42). Red line: true number of clusters; green line:
+  $k$ chosen by \eqref{eq:eigengap} with $k_{\max} = 15$.}
+  \label{fig:eigengap}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Number of clusters chosen by the eigengap rule \eqref{eq:eigengap}, $k_{\max} = 15$.}
+\label{tab:eigengap}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Dataset & true $k$ & $\hat k$ (seed 42) & Seeds chosen correctly \\
+\midrule
+Blobs   & 3  & 11 & 1/10 \\
+Varied  & 3  & 11 & 1/10 \\
+Aniso   & 3  & 15 & 0/10 \\
+Moons   & 2  & 10 & 0/10 \\
+Circles & 2  & 12 & 0/10 \\
+Iris    & 3  & 10 & 0/10 \\
+Wine    & 3  & 3  & 10/10 \\
+Digits  & 10 & 11 & 0/10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results show that rule \eqref{eq:eigengap} is \emph{unreliable} on $k$-NN graphs: it is correct only on Wine.
+Figure~\ref{fig:eigengap} nevertheless shows that the spectrum still carries cluster information. Blobs has exactly $3$
+eigenvalues near $0$ followed by a jump, consistent with Proposition~\ref{prop:components-norm}; Moons has $2$ eigenvalues
+near $0$. Iris also has only $2$ eigenvalues near $0$: the species \emph{setosa} is well separated while the other two
+overlap, so from the data alone Iris looks more like $2$ clusters than $3$. The problem is that the spectrum of a sparse
+$k$-NN graph increases steadily and ever faster, so the gaps at large indices (between eigenvalues ``inside'' each cluster)
+are larger than the gap after $\lambda_k$. Using the eigengap requires a smaller $k_{\max}$, relative gaps, or prior
+knowledge about the data.
+
+\subsection{Sensitivity to the graph construction}
+\label{sec:exp-sensitivity}
+
+\begin{figure}[H]
+  \centering
+  % Generated by: REPORT_LANG=en python code/experiments/05_sensitivity.py
+  \includegraphics[width=\textwidth]{sensitivity.png}
+  \caption{ARI as a function of the graph parameter (mean $\pm$ standard deviation over 5 seeds). Top row: Gaussian graph
+  versus $\sigma$; bottom row: $k$-NN graph versus the number of neighbors. Dashed line: K-means.}
+  \label{fig:sensitivity}
+\end{figure}
+
+Figure~\ref{fig:sensitivity} shows the following:
+\begin{itemize}
+  \item \textbf{$\sigma$ works only in a narrow range.} On Moons, all three variants reach ARI $\ge 0.99$ for
+        $\sigma \in [0.08,\, 0.2]$; on Circles they reach $1.00$ for $\sigma \in [0.05,\, 0.13]$. When $\sigma$ is large,
+        points of both clusters are all ``close'' and the graph loses its cluster structure: Circles drops to
+        ARI $\approx 0$ from $\sigma \approx 0.32$, and Moons gradually falls to the level of K-means from
+        $\sigma \approx 0.5$. When $\sigma$ is too small, most weights are close to $0$ and the results collapse as well.
+  \item \textbf{When degrees vary a lot, the variants differ clearly.} On Varied with the Gaussian graph, the dense cluster has
+        very large degrees and the sparse cluster small ones. Unnormalized never exceeds ARI $0.57$, Shi--Malik reaches at most
+        $0.83$, and NJW reaches $0.90$ at $\sigma = 0.2$. This is the empirical reason to prefer the normalized variants
+        (Ncut balances by $\vol(A)$ rather than $|A|$), as recommended in \cite{vonluxburg2007tutorial}. On Moons and
+        Circles, NJW also tolerates small $\sigma$ better than the other two variants.
+  \item \textbf{The $k$-NN graph is more stable but not always the best.} On Varied, all variants reach ARI $0.87$--$0.90$
+        with $7$ to $30$ neighbors, and the three variants nearly coincide (more uniform degrees). On Circles, $10$--$20$
+        neighbors give ARI close to $1$, but from $30$ neighbors on, the graph joins the two circles and ARI drops to $0$.
+        On Moons, the $k$-NN graph peaks at about $0.83$ (with $5$ neighbors, mean over $5$ seeds), below the
+        $\ge 0.99$ of the Gaussian graph with a well-chosen $\sigma$.
+\end{itemize}
+
+\subsection{The embedding space}
+\label{sec:exp-embedding}
+
+\begin{figure}[H]
+  \centering
+  % Generated by: REPORT_LANG=en python code/experiments/06_embedding.py
+  \includegraphics[width=\textwidth]{embedding.png}
+  \caption{Rows of the eigenvector matrix ($k = 2$) on Moons (seed 42), Gaussian graph with $\sigma = 0.2$.
+  Colors are the true labels.}
+  \label{fig:embedding}
+\end{figure}
+
+Figure~\ref{fig:embedding} confirms the analysis of Section~\ref{sec:row-normalize}. With $\sigma = 0.2$, vertex degrees
+range from $1.31$ to $28.11$. In the left panel, the rows of $U$ (eigenvectors of $\Lsym$) line up along two rays, as
+predicted by \eqref{eq:row-U}; the row length $\|u_i\|$ has correlation $0.94$ with $\sqrt{d_i}$, and low-degree points lie
+near the origin. In the middle panel, after row normalization, each cluster shrinks to a short arc on the unit circle, and
+the two arcs are far apart. In the right panel, the first eigenvector of $\Lrw$ is constant (proportional to $\one$,
+Proposition~\ref{prop:normalized}, item~4), while the second one separates the two clusters by sign, like the Fiedler
+vector of Section~\ref{sec:relax-k2}; Shi--Malik needs no row normalization.

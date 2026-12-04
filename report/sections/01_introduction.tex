@@ -1,0 +1,74 @@
+\section{Đặt vấn đề}
+\label{sec:intro}
+
+\paragraph{Bài toán phân cụm.}
+Phân cụm (clustering) là bài toán chia các điểm $x_1,\dots,x_n \in \R^d$ thành $k$ nhóm sao cho các điểm
+cùng nhóm ``giống nhau'' hơn các điểm khác nhóm. Khác với phân loại, phân cụm là học \emph{không giám sát}: dữ liệu
+không có nhãn, thuật toán phải tự phát hiện cấu trúc. Bài toán xuất hiện ở nhiều nơi: phân khúc khách hàng theo hành vi
+mua sắm, phân đoạn ảnh (gom các điểm ảnh thuộc cùng một vật thể \cite{shi2000normalized}), phát hiện cộng đồng trong
+mạng xã hội, hay gom nhóm văn bản theo chủ đề.
+
+\paragraph{Hạn chế của K-means.}
+Thuật toán phân cụm phổ biến nhất là K-means, tìm phân hoạch $A_1,\dots,A_k$ cực tiểu hóa tổng bình phương khoảng cách
+từ mỗi điểm tới tâm cụm của nó:
+\begin{equation}
+  \min_{A_1,\dots,A_k} \sum_{j=1}^{k} \sum_{x_i \in A_j} \|x_i - \mu_j\|^2,
+  \qquad \mu_j = \frac{1}{|A_j|} \sum_{x_i \in A_j} x_i .
+  \label{eq:kmeans}
+\end{equation}
+Ở nghiệm của K-means, mỗi điểm thuộc về tâm gần nó nhất, nên biên giữa hai cụm $A_j$, $A_l$ nằm trên mặt phẳng trung trực
+$\{x : \|x - \mu_j\| = \|x - \mu_l\|\}$ và mỗi cụm nằm trọn trong một ô Voronoi, là giao của các nửa không gian,
+tức một tập \emph{lồi}. Hơn nữa, \eqref{eq:kmeans} đo mọi hướng như nhau nên ưu tiên các cụm dạng ``quả cầu'' có độ phân tán
+tương đương. Vì vậy K-means thất bại khi cụm không lồi: trên dữ liệu hai nửa vầng trăng đan vào nhau
+(Hình~\ref{fig:kmeans-fail}), nó cắt dữ liệu bằng một đường thẳng.
+
+\begin{figure}[H]
+  \centering
+  % Sinh bởi: code/experiments/01_kmeans_vs_spectral.py
+  \includegraphics[width=0.9\textwidth]{kmeans_vs_spectral.png}
+  \caption{K-means (trái) và Spectral Clustering NJW (phải) trên \texttt{make\_moons} ($n = 500$, noise $= 0.1$, seed $42$;
+  đồ thị $k$-NN với $10$ láng giềng). Màu là nhãn do thuật toán gán.}
+  \label{fig:kmeans-fail}
+\end{figure}
+
+\paragraph{Ý tưởng của Spectral Clustering.}
+Thay vì đo khoảng cách tới tâm, Spectral Clustering chỉ dùng thông tin \emph{cục bộ}: hai điểm gần nhau thì được nối bằng
+một cạnh có trọng số lớn. Phân cụm trở thành bài toán \emph{cắt đồ thị}: chia các đỉnh thành $k$ phần sao cho tổng trọng số
+các cạnh bị cắt nhỏ, đồng thời các phần không quá chênh lệch về kích thước. Hai điểm ở hai đầu một nửa vầng trăng tuy
+xa nhau nhưng được nối với nhau qua một chuỗi các điểm gần nhau, nên vẫn thuộc cùng một cụm. Bài toán cắt đồ thị có ràng buộc
+cân bằng là NP-hard, nhưng khi nới lỏng ràng buộc rời rạc, nó trở thành bài toán tìm vector riêng của ma trận Laplacian
+của đồ thị, giải được bằng đại số tuyến tính. Mạch lập luận của báo cáo vì vậy là
+\[
+  \begin{aligned}
+    &\text{dữ liệu} \;\to\; \text{đồ thị tương đồng} \;\to\; \text{bài toán cắt đồ thị (NP-hard)} \\
+    &\;\to\; \text{nới lỏng thành bài toán trị riêng} \;\to\; \text{làm tròn bằng K-means}.
+  \end{aligned}
+\]
+
+\paragraph{Câu hỏi nghiên cứu.} Đồ án trả lời các câu hỏi sau:
+\begin{enumerate}
+  \item Vì sao vector riêng của ma trận Laplacian lại chứa thông tin về cụm? (Mục~\ref{sec:laplacian}, \ref{sec:graphcut})
+  \item Ba biến thể $\Lap$, $\Lrw$, $\Lsym$ khác nhau thế nào về lý thuyết và thực nghiệm? (Mục~\ref{sec:algorithm}, \ref{sec:experiments})
+  \item Kết quả nhạy cảm thế nào với cách xây đồ thị, tham số $\sigma$ và số cụm $k$? (Mục~\ref{sec:experiments})
+\end{enumerate}
+
+\paragraph{Đóng góp.}
+\begin{itemize}
+  \item Trình bày có hệ thống và chứng minh đầy đủ các kết quả nền tảng: định lý Rayleigh--Ritz, Ky Fan; các tính chất của
+        $\Lap$, $\Lsym$, $\Lrw$; liên hệ giữa bội của trị riêng $0$ và số thành phần liên thông
+        (Mục~\ref{sec:background}, \ref{sec:laplacian}).
+  \item Suy dẫn chi tiết từ bài toán cắt đồ thị RatioCut, Ncut tới bài toán trị riêng (Mục~\ref{sec:graphcut}),
+        kèm thực nghiệm cho thấy vì sao không dùng trực tiếp MinCut.
+  \item Tự cài đặt ba biến thể Spectral Clustering bằng NumPy/SciPy, kiểm tra các mệnh đề toán học bằng kiểm thử tự động
+        và đối chiếu với thư viện \texttt{scikit-learn}.
+  \item Thực nghiệm trên $5$ bộ dữ liệu giả lập và $3$ bộ dữ liệu thật, khảo sát ảnh hưởng của cách xây đồ thị,
+        tham số $\sigma$ và cách chọn số cụm $k$ (Mục~\ref{sec:experiments}).
+\end{itemize}
+Mã nguồn và lệnh chạy lại toàn bộ thực nghiệm nằm trong thư mục \texttt{code/}.
+
+\paragraph{Bố cục.}
+Mục~\ref{sec:background} nhắc lại kiến thức đại số tuyến tính và đồ thị tương đồng.
+Mục~\ref{sec:laplacian} định nghĩa ba ma trận Laplacian và chứng minh các tính chất phổ của chúng.
+Mục~\ref{sec:graphcut} là suy dẫn trung tâm, đi từ bài toán cắt đồ thị tới Spectral Clustering.
+Mục~\ref{sec:algorithm} trình bày thuật toán, cách chọn tham số và độ phức tạp.
+Mục~\ref{sec:experiments} báo cáo thực nghiệm, và Mục~\ref{sec:conclusion} trả lời các câu hỏi nghiên cứu.

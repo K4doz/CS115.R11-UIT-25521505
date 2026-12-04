@@ -1,0 +1,161 @@
+\section{Ma trận Laplacian và các tính chất}
+\label{sec:laplacian}
+
+\begin{definition}[Các ma trận Laplacian]
+\label{def:laplacian}
+% alignat: tên ma trận căn trái, dấu "=" thẳng cột
+\begin{alignat}{2}
+  &\Lap  &&= D - W, \label{eq:L}\\
+  &\Lsym &&= D^{-1/2} \Lap D^{-1/2} = I - D^{-1/2} W D^{-1/2}, \label{eq:Lsym}\\
+  &\Lrw  &&= D^{-1} \Lap = I - D^{-1} W. \label{eq:Lrw}
+\end{alignat}
+Hai ma trận chuẩn hóa $\Lsym$, $\Lrw$ chỉ xác định khi đồ thị không có đỉnh cô lập, tức $d_i > 0$ với mọi $i$
+(khi đó $D$ khả nghịch). Từ đây trở đi ta luôn giả sử điều kiện này.
+\end{definition}
+
+\begin{proposition}[Tính chất của $\Lap$]
+\label{prop:L}
+\leavevmode
+\begin{enumerate}
+  \item Với mọi $f\in\R^n$:
+  \begin{equation}
+    f^\top \Lap f = \frac{1}{2}\sum_{i,j=1}^{n} w_{ij}(f_i - f_j)^2.
+    \label{eq:quadform}
+  \end{equation}
+  \item $\Lap$ đối xứng và nửa xác định dương.
+  \item Trị riêng nhỏ nhất của $\Lap$ là $0$, ứng với vector riêng $\one$.
+  \item $\Lap$ có $n$ trị riêng thực không âm $0=\lambda_1\le\dots\le\lambda_n$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+\leavevmode
+\begin{enumerate}
+  \item Với mọi $f \in \R^n$, dùng $d_i = \sum_{j} w_{ij}$:
+  \begin{align*}
+    f^\top \Lap f
+    &= f^\top D f - f^\top W f
+     = \sum_{i=1}^n d_i f_i^2 - \sum_{i,j=1}^n w_{ij} f_i f_j \\
+    &= \frac{1}{2} \Big( \sum_{i,j=1}^n w_{ij} f_i^2 + \sum_{i,j=1}^n w_{ij} f_j^2 \Big) - \sum_{i,j=1}^n w_{ij} f_i f_j \\
+    &= \frac{1}{2} \sum_{i,j=1}^n w_{ij} \big( f_i^2 - 2 f_i f_j + f_j^2 \big)
+     = \frac{1}{2} \sum_{i,j=1}^n w_{ij} (f_i - f_j)^2 .
+  \end{align*}
+  Ở dòng thứ hai, tổng $\sum_j d_j f_j^2 = \sum_{i,j} w_{ji} f_j^2$ được viết lại thành $\sum_{i,j} w_{ij} f_j^2$ nhờ $w_{ij} = w_{ji}$.
+
+  \item \emph{Đối xứng:} $\Lap^\top = D^\top - W^\top = D - W = \Lap$ vì $D$ chéo và $W$ đối xứng.
+  \emph{Nửa xác định dương:} vì $w_{ij} \ge 0$, vế phải của \eqref{eq:quadform} không âm, nên $f^\top \Lap f \ge 0$ với mọi $f \in \R^n$.
+
+  \item $(\Lap\one)_i = d_i - \sum_{j} w_{ij} = 0$ với mọi $i$, nên $\Lap\one = 0 \cdot \one$: $0$ là trị riêng của $\Lap$ ứng với vector riêng $\one$.
+  Mặt khác, nếu $\Lap u = \lambda u$ với $u \ne 0$ thì theo ý~2,
+  \[
+    \lambda = \frac{u^\top \Lap u}{u^\top u} \ge 0 .
+  \]
+  Vậy $0$ là trị riêng nhỏ nhất của $\Lap$.
+
+  \item Vì $\Lap$ đối xứng thực, theo Định lý~\ref{thm:spectral} nó có $n$ trị riêng thực (tính cả bội).
+  Theo ý~3, tất cả đều không âm và nhỏ nhất bằng $0$, nên có thể sắp xếp
+  \[
+    0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n . \qedhere
+  \]
+\end{enumerate}
+\end{proof}
+
+\begin{proposition}[Số thành phần liên thông]
+\label{prop:components}
+Bội của trị riêng $0$ của $\Lap$ bằng số thành phần liên thông $A_1,\dots,A_k$ của đồ thị,
+và không gian riêng ứng với $0$ được sinh bởi các vector chỉ thị $\one_{A_1},\dots,\one_{A_k}$.
+\end{proposition}
+\begin{proof}
+Ta xét hai trường hợp dựa trên số thành phần liên thông $k$:
+
+\emph{Trường hợp $k = 1$ (đồ thị liên thông):}
+Giả sử $f \in \R^n$ là một vector riêng của $\Lap$ ứng với trị riêng $0$, tức là $\Lap f = 0$. Khi đó $f^\top \Lap f = 0$, nên theo \eqref{eq:quadform} ta có
+\[
+  \frac{1}{2} \sum_{i,j=1}^n w_{ij} (f_i - f_j)^2 = 0 .
+\]
+Vì $w_{ij}$ không âm với mọi $i, j$ nên tổng trên chỉ bằng $0$ khi và chỉ khi các số hạng $w_{ij}(f_i - f_j)^2 = 0$ với mọi $(i, j)$. Do đó, nếu hai đỉnh $i, j$ có cạnh nối ($w_{ij} > 0$) thì ta cần $f_i = f_j$. Vì đồ thị liên thông, mọi cặp đỉnh đều nối được với nhau bằng một đường đi gồm các cạnh có trọng số dương, suy ra $f_i$ bằng nhau trên toàn bộ tập đỉnh, tức $f = c\,\one$ với một hằng số $c \in \R$. Ngược lại, ta đã biết $\Lap \one = 0$. Vậy khi $k = 1$, không gian riêng ứng với trị riêng $0$ có số chiều bằng $1$ và được sinh bởi $\one$.
+
+\emph{Trường hợp tổng quát $k > 1$:}
+Không mất tính tổng quát, ta sắp xếp lại chỉ số các đỉnh theo từng thành phần liên thông $A_1, \dots, A_k$. Vì không có cạnh nối giữa hai thành phần liên thông khác nhau ($w_{ij} = 0$ nếu $i \in A_l$, $j \notin A_l$), ma trận $\Lap$ có dạng chéo khối:
+\[
+  \Lap = \begin{pmatrix}
+    \Lap_1 & & & \\
+    & \Lap_2 & & \\
+    & & \ddots & \\
+    & & & \Lap_k
+  \end{pmatrix},
+\]
+trong đó mỗi khối $\Lap_i$ là ma trận Laplacian của đồ thị con tương ứng với thành phần liên thông thứ $i$.
+
+Đa thức đặc trưng của ma trận khối chéo bằng tích đa thức đặc trưng của các khối:
+\[
+  \det(\Lap - \lambda I) = \prod_{i=1}^{k} \det(\Lap_i - \lambda I),
+\]
+nên phổ của $\Lap$ là hợp (tính cả bội) phổ của các $\Lap_i$. Mỗi vector riêng của $\Lap_i$, khi điền thêm $0$ ở các tọa độ ngoài $A_i$, là một vector riêng của $\Lap$.
+
+Mỗi $A_i$ liên thông nên theo trường hợp $k = 1$, $\Lap_i$ có trị riêng $0$ với bội $1$, ứng với vector toàn số một trên $A_i$;
+điền $0$ ra ngoài $A_i$ ta được đúng $\one_{A_i}$. Do đó trị riêng $0$ của $\Lap$ có bội $k$.
+Vì $\Lap$ đối xứng nên không gian riêng ứng với $0$ cũng có số chiều $k$, và nó được sinh bởi $\one_{A_1}, \dots, \one_{A_k}$
+(độc lập tuyến tính vì các tập $A_i$ đôi một rời nhau).
+\end{proof}
+
+\begin{remark}
+Mệnh đề~\ref{prop:components} là \emph{trường hợp lý tưởng}: khi các cụm tách rời hoàn toàn,
+không gian sinh bởi $k$ vector riêng đầu tiên trùng với không gian sinh bởi các vector chỉ thị cụm.
+Lưu ý: bộ giải trị riêng có thể trả về \emph{bất kỳ} cơ sở trực chuẩn nào của không gian này
+(khác các vector chỉ thị một phép quay), nhưng các điểm cùng cụm vẫn có cùng một hàng trong ma trận vector riêng.
+Khi có nhiễu, không gian riêng này bị nhiễu loạn nhẹ (định lý Davis--Kahan) nhưng vẫn giữ cấu trúc cụm.
+Kiểm chứng thực nghiệm ở Hình~\ref{fig:eigengap}.
+\end{remark}
+
+\begin{proposition}[Tính chất của $\Lsym$ và $\Lrw$]
+\label{prop:normalized}
+\leavevmode
+\begin{enumerate}
+  \item Với mọi $f \in \R^n$:
+  \begin{equation}
+    f^\top \Lsym f = \frac{1}{2}\sum_{i,j=1}^{n} w_{ij}\left(\frac{f_i}{\sqrt{d_i}} - \frac{f_j}{\sqrt{d_j}}\right)^2.
+    \label{eq:quadform-sym}
+  \end{equation}
+  \item $\lambda$ là trị riêng của $\Lrw$ ứng với vector riêng $u$ khi và chỉ khi $\lambda$ là trị riêng của $\Lsym$
+        ứng với vector riêng $D^{1/2}u$.
+  \item $\lambda$ là trị riêng của $\Lrw$ ứng với vector riêng $u$ khi và chỉ khi $\lambda$ và $u$ là nghiệm của bài toán trị riêng suy rộng $\Lap u = \lambda D u$.
+  \item $0$ là trị riêng của $\Lrw$ ứng với vector riêng $\one$, và là trị riêng của $\Lsym$ ứng với vector riêng $D^{1/2}\one$.
+  \item $\Lsym$ nửa xác định dương. $\Lsym$ và $\Lrw$ có cùng $n$ trị riêng thực không âm $0 = \lambda_1 \le \dots \le \lambda_n$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+\leavevmode
+\begin{enumerate}
+  \item Đặt $g = D^{-1/2} f$, tức $g_i = f_i / \sqrt{d_i}$. Khi đó
+  $f^\top \Lsym f = f^\top D^{-1/2} \Lap D^{-1/2} f = g^\top \Lap g$, và áp dụng \eqref{eq:quadform} cho $g$.
+
+  \item Từ định nghĩa, $\Lrw = D^{-1}\Lap = D^{-1/2}\big(D^{-1/2}\Lap D^{-1/2}\big)D^{1/2} = D^{-1/2}\Lsym D^{1/2}$.
+  Nếu $\Lrw u = \lambda u$ thì nhân trái hai vế với $D^{1/2}$ được $\Lsym (D^{1/2}u) = \lambda\, D^{1/2}u$; vì $D^{1/2}$ khả nghịch nên
+  $D^{1/2}u \ne 0$. Chiều ngược lại làm tương tự với $D^{-1/2}$.
+
+  \item $\Lrw u = \lambda u \iff D^{-1}\Lap u = \lambda u \iff \Lap u = \lambda D u$ (nhân hai vế với $D$ khả nghịch).
+
+  \item $\Lrw \one = D^{-1}\Lap\one = 0$ theo Mệnh đề~\ref{prop:L}. Áp dụng ý~2 với $\lambda = 0$, $u = \one$.
+
+  \item $\Lsym$ đối xứng, và theo \eqref{eq:quadform-sym} thì $f^\top \Lsym f \ge 0$, nên $\Lsym$ nửa xác định dương,
+  có $n$ trị riêng thực không âm (Định lý~\ref{thm:spectral}). Theo ý~2, $\Lrw$ đồng dạng với $\Lsym$ nên có cùng đa thức
+  đặc trưng, do đó cùng các trị riêng (tính cả bội). Theo ý~4, trị riêng nhỏ nhất bằng $0$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{proposition}[Số thành phần liên thông, trường hợp chuẩn hóa]
+\label{prop:components-norm}
+Bội của trị riêng $0$ của $\Lsym$ và của $\Lrw$ đều bằng số thành phần liên thông $k$. Không gian riêng ứng với $0$
+của $\Lrw$ được sinh bởi $\one_{A_1},\dots,\one_{A_k}$; của $\Lsym$ được sinh bởi $D^{1/2}\one_{A_1},\dots,D^{1/2}\one_{A_k}$.
+\end{proposition}
+
+\begin{proof}
+Vì $D$ khả nghịch, $\Lrw u = 0 \iff \Lap u = 0$. Do đó không gian riêng ứng với $0$ của $\Lrw$ trùng với của $\Lap$,
+và theo Mệnh đề~\ref{prop:components} nó có số chiều $k$, sinh bởi $\one_{A_1},\dots,\one_{A_k}$.
+
+Theo Mệnh đề~\ref{prop:normalized} ý~2, ánh xạ khả nghịch $u \mapsto D^{1/2}u$ biến không gian riêng này của $\Lrw$
+thành không gian riêng ứng với $0$ của $\Lsym$, nên không gian sau có số chiều $k$ và sinh bởi $D^{1/2}\one_{A_1},\dots,D^{1/2}\one_{A_k}$.
+Vì $\Lsym$ đối xứng, bội của trị riêng $0$ bằng số chiều không gian riêng, tức bằng $k$; $\Lrw$ có cùng bội do
+cùng đa thức đặc trưng với $\Lsym$.
+\end{proof}

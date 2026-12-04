@@ -1,0 +1,102 @@
+\section{Background}
+\label{sec:background}
+
+\subsection{Linear algebra}
+
+\begin{theorem}[Spectral theorem]
+\label{thm:spectral}
+Every symmetric matrix $A \in \R^{n\times n}$ has $n$ real eigenvalues, and there is an orthonormal basis of $\R^n$
+consisting of eigenvectors of $A$, i.e.\ $A = U \Lambda U^\top$ with $U^\top U = I$.
+\end{theorem}
+
+\begin{definition}[Positive semidefinite]
+A symmetric matrix $A$ is positive semidefinite if $x^\top A x \ge 0$ for all $x\in\R^n$.
+\end{definition}
+
+\begin{theorem}[Rayleigh--Ritz, Ky Fan]
+\label{thm:rayleigh}
+Let $A \in \R^{n\times n}$ be symmetric with eigenvalues $\lambda_1 \le \dots \le \lambda_n$, and let $1 \le k \le n$. Then
+\begin{equation}
+  \min_{H \in \R^{n\times k},\; H^\top H = I_k} \tr(H^\top A H) = \sum_{i=1}^{k}\lambda_i,
+  \label{eq:kyfan}
+\end{equation}
+and the minimum is attained when the columns of $H$ are $k$ orthonormal eigenvectors for the $k$ smallest eigenvalues.
+\end{theorem}
+
+\begin{proof}
+By Theorem~\ref{thm:spectral}, $A = U \Lambda U^\top$, where the matrix $U = [u_1, \dots, u_n]$ is orthogonal,
+$\Lambda = \operatorname{diag}(\lambda_1, \dots, \lambda_n)$, and $Au_i = \lambda_i u_i$.
+
+\textbf{Case $k = 1$ (Rayleigh quotient).}
+Here $H$ is a column vector $h \in \R^n$ with $h^\top h = 1$. Expand $h$ in the orthonormal basis $\{u_i\}$:
+\[
+  h = \sum_{i=1}^n c_i u_i, \qquad \sum_{i=1}^n c_i^2 = \|h\|^2 = 1.
+\]
+Since $u_i^\top u_j = \delta_{ij}$,
+\[
+  h^\top A h
+  = \Big(\sum_{i=1}^n c_i u_i\Big)^{\!\top} \Big(\sum_{j=1}^n c_j \lambda_j u_j\Big)
+  = \sum_{i=1}^n \lambda_i c_i^2
+  \;\ge\; \lambda_1 \sum_{i=1}^n c_i^2 = \lambda_1 .
+\]
+Equality holds if and only if $c_i = 0$ for every $i$ with $\lambda_i > \lambda_1$, i.e.\ $h$ is a unit eigenvector for
+$\lambda_1$ (for example $h = u_1$).
+
+\textbf{General case.}
+Let $Q = U^\top H \in \R^{n \times k}$. Then $Q^\top Q = H^\top U U^\top H = H^\top H = I_k$, and
+\[
+  \begin{aligned}
+    \tr(H^\top A H) &= \tr(H^\top U \Lambda U^\top H) = \tr(Q^\top \Lambda Q) \\
+                    &= \sum_{i=1}^n \lambda_i \sum_{j=1}^k Q_{ij}^2 = \sum_{i=1}^n \lambda_i w_i,
+    \qquad w_i \coloneqq \sum_{j=1}^k Q_{ij}^2 .
+  \end{aligned}
+\]
+The weights $w_i$ satisfy two conditions:
+\begin{itemize}
+  \item $\sum_{i=1}^n w_i = \tr(Q^\top Q) = \tr(I_k) = k$;
+  \item $0 \le w_i \le 1$: extend $Q$ by $n-k$ columns to an orthogonal matrix $\tilde Q \in \R^{n\times n}$;
+        the rows of $\tilde Q$ are also orthonormal, so $w_i \le \sum_{j=1}^n \tilde Q_{ij}^2 = 1$.
+\end{itemize}
+Hence, using $\lambda_i \le \lambda_k$ for $i \le k$, $\lambda_i \ge \lambda_{k+1}$ for $i > k$, and $w_i - 1 \le 0$:
+\[
+  \sum_{i=1}^n \lambda_i w_i - \sum_{i=1}^k \lambda_i
+  = \sum_{i=1}^k \lambda_i (w_i - 1) + \sum_{i=k+1}^n \lambda_i w_i
+  \;\ge\; \lambda_k \sum_{i=1}^k (w_i - 1) + \lambda_{k+1} \sum_{i=k+1}^n w_i .
+\]
+Since $\sum_{i=1}^n w_i = k$, we have $\sum_{i=1}^k (w_i - 1) = -\sum_{i=k+1}^n w_i$, so the right-hand side equals
+\[
+  (\lambda_{k+1} - \lambda_k) \sum_{i=k+1}^n w_i \;\ge\; 0
+\]
+(for $k = n$ the sum is empty and the inequality is trivial).
+Therefore $\tr(H^\top A H) \ge \sum_{i=1}^k \lambda_i$.
+
+Finally, for $H = [u_1, \dots, u_k]$ we have $H^\top H = I_k$ and $H^\top A H = \operatorname{diag}(\lambda_1,\dots,\lambda_k)$,
+so $\tr(H^\top A H) = \sum_{i=1}^k \lambda_i$ and the lower bound is attained. Every $H = [u_1, \dots, u_k]\,R$ with
+$R \in \R^{k\times k}$ orthogonal is also a solution, because $\tr(R^\top M R) = \tr(M)$.
+\end{proof}
+
+\begin{remark}
+The solution of \eqref{eq:kyfan} is determined only up to a rotation $R$: the theorem determines the \emph{subspace}
+spanned by the columns of $H$, not the individual vectors. This is why, in Section~\ref{sec:algorithm}, we need K-means to
+read off cluster labels from the rows of $H$.
+\end{remark}
+
+\subsection{Similarity graphs}
+
+\begin{definition}[Weighted graph]
+Given points $\{x_1,\dots,x_n\}$, the similarity graph $G=(V,E)$ has adjacency matrix
+$W = (w_{ij})$ with $w_{ij} = w_{ji} \ge 0$ and $w_{ii} = 0$. The degree of vertex $i$ is $d_i = \sum_j w_{ij}$, and
+$D = \operatorname{diag}(d_1,\dots,d_n)$. For $A \subset V$: $\vol(A) = \sum_{i\in A} d_i$.
+\end{definition}
+
+Three common ways to build the graph:
+\begin{itemize}
+  \item \textbf{$\varepsilon$-neighborhood graph}: connect $i,j$ if $\|x_i-x_j\| < \varepsilon$.
+  \item \textbf{$k$-nearest neighbor graph ($k$-NN)}: connect $i,j$ if one point is among the $k_{\mathrm{NN}}$ nearest
+        neighbors of the other (we write $k_{\mathrm{NN}}$ to distinguish it from the number of clusters $k$).
+  \item \textbf{Fully connected graph with Gaussian weights}:
+  \begin{equation}
+    w_{ij} = \exp\!\left(-\frac{\|x_i-x_j\|^2}{2\sigma^2}\right) \quad (i \ne j).
+    \label{eq:gaussian}
+  \end{equation}
+\end{itemize}

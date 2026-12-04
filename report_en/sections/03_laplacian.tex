@@ -1,0 +1,172 @@
+\section{Laplacian matrices and their properties}
+\label{sec:laplacian}
+
+\begin{definition}[Laplacian matrices]
+\label{def:laplacian}
+% alignat: matrix names left-aligned, "=" signs in one column
+\begin{alignat}{2}
+  &\Lap  &&= D - W, \label{eq:L}\\
+  &\Lsym &&= D^{-1/2} \Lap D^{-1/2} = I - D^{-1/2} W D^{-1/2}, \label{eq:Lsym}\\
+  &\Lrw  &&= D^{-1} \Lap = I - D^{-1} W. \label{eq:Lrw}
+\end{alignat}
+The two normalized matrices $\Lsym$, $\Lrw$ are defined only when the graph has no isolated vertex, i.e.\ $d_i > 0$ for all
+$i$ (then $D$ is invertible). From now on we always assume this condition.
+\end{definition}
+
+\begin{proposition}[Properties of $\Lap$]
+\label{prop:L}
+\leavevmode
+\begin{enumerate}
+  \item For every $f\in\R^n$:
+  \begin{equation}
+    f^\top \Lap f = \frac{1}{2}\sum_{i,j=1}^{n} w_{ij}(f_i - f_j)^2.
+    \label{eq:quadform}
+  \end{equation}
+  \item $\Lap$ is symmetric and positive semidefinite.
+  \item The smallest eigenvalue of $\Lap$ is $0$, with eigenvector $\one$.
+  \item $\Lap$ has $n$ non-negative real eigenvalues $0=\lambda_1\le\dots\le\lambda_n$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+\leavevmode
+\begin{enumerate}
+  \item For every $f \in \R^n$, using $d_i = \sum_{j} w_{ij}$:
+  \begin{align*}
+    f^\top \Lap f
+    &= f^\top D f - f^\top W f
+     = \sum_{i=1}^n d_i f_i^2 - \sum_{i,j=1}^n w_{ij} f_i f_j \\
+    &= \frac{1}{2} \Big( \sum_{i,j=1}^n w_{ij} f_i^2 + \sum_{i,j=1}^n w_{ij} f_j^2 \Big) - \sum_{i,j=1}^n w_{ij} f_i f_j \\
+    &= \frac{1}{2} \sum_{i,j=1}^n w_{ij} \big( f_i^2 - 2 f_i f_j + f_j^2 \big)
+     = \frac{1}{2} \sum_{i,j=1}^n w_{ij} (f_i - f_j)^2 .
+  \end{align*}
+  In the second line, the sum $\sum_j d_j f_j^2 = \sum_{i,j} w_{ji} f_j^2$ is rewritten as $\sum_{i,j} w_{ij} f_j^2$ using $w_{ij} = w_{ji}$.
+
+  \item \emph{Symmetry:} $\Lap^\top = D^\top - W^\top = D - W = \Lap$ because $D$ is diagonal and $W$ is symmetric.
+  \emph{Positive semidefiniteness:} since $w_{ij} \ge 0$, the right-hand side of \eqref{eq:quadform} is non-negative, so
+  $f^\top \Lap f \ge 0$ for all $f \in \R^n$.
+
+  \item $(\Lap\one)_i = d_i - \sum_{j} w_{ij} = 0$ for all $i$, so $\Lap\one = 0 \cdot \one$: $0$ is an eigenvalue of $\Lap$
+  with eigenvector $\one$. Conversely, if $\Lap u = \lambda u$ with $u \ne 0$, then by item~2
+  \[
+    \lambda = \frac{u^\top \Lap u}{u^\top u} \ge 0 .
+  \]
+  Hence $0$ is the smallest eigenvalue of $\Lap$.
+
+  \item Since $\Lap$ is real symmetric, by Theorem~\ref{thm:spectral} it has $n$ real eigenvalues (counted with
+  multiplicity). By item~3 they are all non-negative with minimum $0$, so they can be ordered as
+  \[
+    0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n . \qedhere
+  \]
+\end{enumerate}
+\end{proof}
+
+\begin{proposition}[Number of connected components]
+\label{prop:components}
+The multiplicity of the eigenvalue $0$ of $\Lap$ equals the number of connected components $A_1,\dots,A_k$ of the graph,
+and the eigenspace of $0$ is spanned by the indicator vectors $\one_{A_1},\dots,\one_{A_k}$.
+\end{proposition}
+\begin{proof}
+We distinguish two cases according to the number of connected components $k$.
+
+\emph{Case $k = 1$ (connected graph):}
+Let $f \in \R^n$ be an eigenvector of $\Lap$ for the eigenvalue $0$, i.e.\ $\Lap f = 0$. Then $f^\top \Lap f = 0$, so by
+\eqref{eq:quadform}
+\[
+  \frac{1}{2} \sum_{i,j=1}^n w_{ij} (f_i - f_j)^2 = 0 .
+\]
+Since every $w_{ij}$ is non-negative, this sum is $0$ if and only if $w_{ij}(f_i - f_j)^2 = 0$ for all $(i, j)$. Hence, if
+two vertices $i, j$ are joined by an edge ($w_{ij} > 0$), then $f_i = f_j$. Because the graph is connected, every pair of
+vertices is joined by a path of positive-weight edges, so $f_i$ is the same on all vertices, i.e.\ $f = c\,\one$ for some
+constant $c \in \R$. Conversely, we already know $\Lap \one = 0$. So when $k = 1$ the eigenspace of $0$ has dimension $1$
+and is spanned by $\one$.
+
+\emph{General case $k > 1$:}
+Without loss of generality, reorder the vertices by connected component $A_1, \dots, A_k$. Since there is no edge between
+two different components ($w_{ij} = 0$ if $i \in A_l$, $j \notin A_l$), $\Lap$ is block diagonal:
+\[
+  \Lap = \begin{pmatrix}
+    \Lap_1 & & & \\
+    & \Lap_2 & & \\
+    & & \ddots & \\
+    & & & \Lap_k
+  \end{pmatrix},
+\]
+where each block $\Lap_i$ is the Laplacian of the subgraph induced by the $i$-th component.
+
+The characteristic polynomial of a block diagonal matrix is the product of those of its blocks:
+\[
+  \det(\Lap - \lambda I) = \prod_{i=1}^{k} \det(\Lap_i - \lambda I),
+\]
+so the spectrum of $\Lap$ is the union (with multiplicity) of the spectra of the $\Lap_i$. Every eigenvector of $\Lap_i$,
+padded with zeros outside $A_i$, is an eigenvector of $\Lap$.
+
+Each $A_i$ is connected, so by the case $k = 1$, $\Lap_i$ has eigenvalue $0$ with multiplicity $1$ and the all-ones
+eigenvector on $A_i$; padding it with zeros outside $A_i$ gives exactly $\one_{A_i}$. Hence the eigenvalue $0$ of $\Lap$ has
+multiplicity $k$. Since $\Lap$ is symmetric, the eigenspace of $0$ also has dimension $k$, and it is spanned by
+$\one_{A_1}, \dots, \one_{A_k}$ (linearly independent because the sets $A_i$ are pairwise disjoint).
+\end{proof}
+
+\begin{remark}
+Proposition~\ref{prop:components} is the \emph{ideal case}: when the clusters are perfectly separated, the span of the
+first $k$ eigenvectors coincides with the span of the cluster indicator vectors.
+Note that an eigensolver may return \emph{any} orthonormal basis of this subspace (the indicator vectors up to a
+rotation), but points in the same cluster still have identical rows in the eigenvector matrix.
+With noise, this eigenspace is slightly perturbed (Davis--Kahan theorem) but keeps the cluster structure.
+Experimental verification is in Figure~\ref{fig:eigengap}.
+\end{remark}
+
+\begin{proposition}[Properties of $\Lsym$ and $\Lrw$]
+\label{prop:normalized}
+\leavevmode
+\begin{enumerate}
+  \item For every $f \in \R^n$:
+  \begin{equation}
+    f^\top \Lsym f = \frac{1}{2}\sum_{i,j=1}^{n} w_{ij}\left(\frac{f_i}{\sqrt{d_i}} - \frac{f_j}{\sqrt{d_j}}\right)^2.
+    \label{eq:quadform-sym}
+  \end{equation}
+  \item $\lambda$ is an eigenvalue of $\Lrw$ with eigenvector $u$ if and only if $\lambda$ is an eigenvalue of $\Lsym$
+        with eigenvector $D^{1/2}u$.
+  \item $\lambda$ is an eigenvalue of $\Lrw$ with eigenvector $u$ if and only if $\lambda$ and $u$ solve the generalized
+        eigenvalue problem $\Lap u = \lambda D u$.
+  \item $0$ is an eigenvalue of $\Lrw$ with eigenvector $\one$, and an eigenvalue of $\Lsym$ with eigenvector $D^{1/2}\one$.
+  \item $\Lsym$ is positive semidefinite. $\Lsym$ and $\Lrw$ have the same $n$ non-negative real eigenvalues
+        $0 = \lambda_1 \le \dots \le \lambda_n$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+\leavevmode
+\begin{enumerate}
+  \item Let $g = D^{-1/2} f$, i.e.\ $g_i = f_i / \sqrt{d_i}$. Then
+  $f^\top \Lsym f = f^\top D^{-1/2} \Lap D^{-1/2} f = g^\top \Lap g$; apply \eqref{eq:quadform} to $g$.
+
+  \item By definition, $\Lrw = D^{-1}\Lap = D^{-1/2}\big(D^{-1/2}\Lap D^{-1/2}\big)D^{1/2} = D^{-1/2}\Lsym D^{1/2}$.
+  If $\Lrw u = \lambda u$, multiplying both sides on the left by $D^{1/2}$ gives $\Lsym (D^{1/2}u) = \lambda\, D^{1/2}u$;
+  since $D^{1/2}$ is invertible, $D^{1/2}u \ne 0$. The converse is analogous with $D^{-1/2}$.
+
+  \item $\Lrw u = \lambda u \iff D^{-1}\Lap u = \lambda u \iff \Lap u = \lambda D u$ (multiply both sides by the invertible $D$).
+
+  \item $\Lrw \one = D^{-1}\Lap\one = 0$ by Proposition~\ref{prop:L}. Apply item~2 with $\lambda = 0$, $u = \one$.
+
+  \item $\Lsym$ is symmetric, and by \eqref{eq:quadform-sym} $f^\top \Lsym f \ge 0$, so $\Lsym$ is positive semidefinite
+  with $n$ non-negative real eigenvalues (Theorem~\ref{thm:spectral}). By item~2, $\Lrw$ is similar to $\Lsym$, so they
+  share the characteristic polynomial and hence the eigenvalues (with multiplicity). By item~4 the smallest one is $0$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{proposition}[Number of connected components, normalized case]
+\label{prop:components-norm}
+The multiplicity of the eigenvalue $0$ of $\Lsym$ and of $\Lrw$ equals the number of connected components $k$. The
+eigenspace of $0$ of $\Lrw$ is spanned by $\one_{A_1},\dots,\one_{A_k}$; that of $\Lsym$ is spanned by
+$D^{1/2}\one_{A_1},\dots,D^{1/2}\one_{A_k}$.
+\end{proposition}
+
+\begin{proof}
+Since $D$ is invertible, $\Lrw u = 0 \iff \Lap u = 0$. Hence the eigenspace of $0$ of $\Lrw$ coincides with that of
+$\Lap$, and by Proposition~\ref{prop:components} it has dimension $k$ and is spanned by $\one_{A_1},\dots,\one_{A_k}$.
+
+By item~2 of Proposition~\ref{prop:normalized}, the invertible map $u \mapsto D^{1/2}u$ sends this eigenspace of $\Lrw$ onto
+the eigenspace of $0$ of $\Lsym$, so the latter has dimension $k$ and is spanned by $D^{1/2}\one_{A_1},\dots,D^{1/2}\one_{A_k}$.
+Since $\Lsym$ is symmetric, the multiplicity of the eigenvalue $0$ equals the dimension of its eigenspace, namely $k$;
+$\Lrw$ has the same multiplicity because it shares the characteristic polynomial with $\Lsym$.
+\end{proof}

@@ -1,0 +1,45 @@
+\section{Kết luận}
+\label{sec:conclusion}
+
+Đồ án đã đi trọn mạch lập luận từ dữ liệu tới đồ thị tương đồng, từ bài toán cắt đồ thị NP-hard tới bài toán trị riêng,
+và kiểm chứng từng bước bằng thực nghiệm. Trả lời lần lượt các câu hỏi nghiên cứu ở Mục~\ref{sec:intro}:
+
+\begin{enumerate}
+  \item \textbf{Vì sao vector riêng của Laplacian chứa thông tin về cụm?}
+        Về lý thuyết có hai lý do. Thứ nhất, trong trường hợp lý tưởng các cụm là các thành phần liên thông, và không gian riêng
+        ứng với trị riêng $0$ được sinh đúng bởi các vector chỉ thị cụm (Mệnh đề~\ref{prop:components}, \ref{prop:components-norm}).
+        Thứ hai, RatioCut và Ncut viết được thành $\tfrac12\tr(H^\top \Lap H)$ với ma trận chỉ thị $H$ (Bổ đề~\ref{lem:ratiocut-trace},
+        \ref{lem:ncut-trace}); bỏ ràng buộc rời rạc, nghiệm tối ưu chính là các vector riêng ứng với trị riêng nhỏ nhất
+        (Định lý~\ref{thm:rayleigh}). Thực nghiệm khớp với lý thuyết: phổ của Blobs có đúng $3$ trị riêng gần $0$
+        (Hình~\ref{fig:eigengap}), và trong không gian vector riêng hai cụm của Moons tách thành hai tia, hai cung riêng biệt
+        (Hình~\ref{fig:embedding}).
+  \item \textbf{Ba biến thể khác nhau thế nào?}
+        $\Lap$ ứng với RatioCut (cân bằng theo số điểm), còn $\Lrw$ và $\Lsym$ ứng với Ncut (cân bằng theo thể tích); $\Lrw$ và
+        $\Lsym$ đồng dạng nên cùng phổ, khác nhau ở chỗ vector riêng của $\Lsym$ bị nhân thêm $D^{1/2}$, vì vậy NJW phải chuẩn
+        hóa hàng (Mục~\ref{sec:row-normalize}). Trên đồ thị $k$-NN, bậc các đỉnh khá đều nên ba biến thể cho kết quả gần nhau;
+        NJW cao nhất ở $6/8$ bộ dữ liệu, ví dụ $0.823$ so với $0.757$ trên Digits (Bảng~\ref{tab:ari}). Khi bậc chênh lệch lớn
+        (đồ thị Gaussian trên Varied), khác biệt rõ rệt: ARI tối đa của unnormalized, Shi--Malik, NJW lần lượt là $0.57$, $0.83$,
+        $0.90$ (Hình~\ref{fig:sensitivity}). Bản Shi--Malik tự cài trùng hoàn toàn với \texttt{scikit-learn} (Bảng~\ref{tab:sklearn}).
+  \item \textbf{Kết quả nhạy cảm thế nào với đồ thị, $\sigma$ và $k$?}
+        Rất nhạy. Với đồ thị Gaussian, $\sigma$ chỉ tốt trong một khoảng hẹp (trên Circles là $[0.05,\, 0.13]$); ra ngoài khoảng
+        này ARI có thể rơi từ $1$ về $0$. Đồ thị $k$-NN ổn định hơn nhưng quá nhiều láng giềng vẫn nối các cụm với nhau
+        (Circles từ $30$ láng giềng, Hình~\ref{fig:sensitivity}). Chọn $k$ bằng eigengap chỉ đúng trên Wine; trên các bộ còn lại
+        phổ tăng đều nên khoảng trống lớn nhất không nằm sau $\lambda_k$ (Bảng~\ref{tab:eigengap}).
+\end{enumerate}
+
+Nhìn chung, chất lượng phụ thuộc vào đồ thị nhiều hơn vào biến thể: đổi $\sigma$ hay số láng giềng có thể đưa ARI từ $1$
+về $0$, trong khi ba biến thể chỉ chênh nhau vài phần trăm trên đồ thị $k$-NN. Khi các cụm vốn có dạng quả cầu (Blobs, Iris,
+Wine), K-means đã đủ tốt và nhanh hơn nhiều lần, nên Spectral Clustering chỉ đáng dùng khi nghi ngờ cụm không lồi hoặc có
+hình dạng phức tạp.
+
+\paragraph{Hạn chế.}
+Cài đặt dùng ma trận đặc (dense) tốn $O(n^3)$ thời gian và $O(n^2)$ bộ nhớ nên chỉ phù hợp với vài nghìn điểm
+(Bảng~\ref{tab:time}). Tham số đồ thị và số cụm vẫn phải chọn tay, vì eigengap không chọn đúng $k$ trong đa số thí nghiệm.
+Kết quả còn dao động mạnh theo mẫu dữ liệu trên Aniso, Moons, Circles (độ lệch chuẩn ARI đến $0.26$). Cuối cùng, thực nghiệm
+mới gồm các bộ dữ liệu nhỏ và chưa thử đồ thị $\varepsilon$-neighborhood.
+
+\paragraph{Hướng phát triển.}
+Để chạy với hàng chục nghìn điểm, có thể dùng ma trận thưa kết hợp \texttt{eigsh} (Lanczos) hoặc xấp xỉ Nyström. Việc chọn
+tham số có thể tự động hơn: chọn $\sigma$ riêng cho từng điểm \cite{zelnik2004self}, và chọn $k$ dựa trên khoảng trống tương
+đối hoặc độ ổn định của nghiệm. Về ứng dụng, một hướng tự nhiên là phân đoạn ảnh theo cách của Shi và Malik
+\cite{shi2000normalized}, đồng thời so sánh với các thuật toán dựa trên mật độ như DBSCAN.

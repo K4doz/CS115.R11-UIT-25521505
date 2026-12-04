@@ -1,0 +1,333 @@
+\section{Spectral Clustering as graph partitioning}
+\label{sec:graphcut}
+
+% THIS IS THE CENTRAL DERIVATION OF THE PROJECT: every step written out in full.
+
+\subsection{Graph cut problems}
+For a partition $V = A_1 \cup \dots \cup A_k$ ($A_i \ne \emptyset$, pairwise disjoint), let
+$\cut(A,B)=\sum_{i\in A, j\in B} w_{ij}$ and $\bar{A} = V\setminus A$:
+\begin{align}
+  \cut(A_1,\dots,A_k)      &= \frac{1}{2}\sum_{i=1}^{k}\cut(A_i,\bar{A}_i), \label{eq:mincut}\\
+  \RatioCut(A_1,\dots,A_k) &= \frac{1}{2}\sum_{i=1}^{k}\frac{\cut(A_i,\bar{A}_i)}{|A_i|}, \label{eq:ratiocut}\\
+  \Ncut(A_1,\dots,A_k)     &= \frac{1}{2}\sum_{i=1}^{k}\frac{\cut(A_i,\bar{A}_i)}{\vol(A_i)}. \label{eq:ncut}
+\end{align}
+\begin{remark}
+  For $k = 2$, MinCut can be solved exactly in polynomial time by the Stoer--Wagner algorithm \cite{stoer1997simple}.
+\end{remark}
+
+In practice, however, MinCut often gives disappointing results: its answer tends to separate \emph{a single point} from the
+rest of the graph. The reason is that cutting off one vertex $v$ costs exactly $\cut(\{v\}, V\setminus\{v\}) = d_v$, so we
+always have
+\[
+  \min_{A} \cut(A, \bar A) \;\le\; \min_{v} d_v .
+\]
+In a similarity graph built from noisy data, outliers have very small degree, while the cut between the two true clusters
+is the sum of many small edges. MinCut then cuts off an outlier (Figure~\ref{fig:mincut}, left) instead of separating the
+two main clusters. To fix this, MinCut is replaced by RatioCut \cite{hagen1992new} and the normalized cut Ncut
+\cite{shi2000normalized}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{mincut_vs_spectral}
+  \caption{On the same Gaussian graph built from \texttt{make\_moons} (noise $= 0.12$, $\sigma = 0.2$, $n = 300$):
+  global MinCut (Stoer--Wagner) cuts off a single outlier, while Spectral Clustering (NJW) finds the two clusters.}
+  \label{fig:mincut}
+\end{figure}
+
+Whereas MinCut gives every cluster weight $1$, $\RatioCut$ and $\Ncut$ divide the cut weight of each cluster by its size
+$|A_i|$ or its volume $\vol(A_i)$, so smaller clusters are penalized more heavily. For $k = 2$ they can be rewritten as
+MinCut multiplied by an \emph{imbalance penalty factor}.
+
+Concretely, take $k = 2$ with the partition $(A, \bar A)$. Let $c = \cut(A,\bar A) = \cut(\bar A, A)$,
+$n = |V|$ and $\vol(V) = \sum_{i} d_i$. From \eqref{eq:mincut}--\eqref{eq:ncut}:
+\begin{equation}
+  \begin{aligned}
+    \cut(A,\bar A)      &= c,\\
+    \RatioCut(A,\bar A) &= c \cdot \frac{n}{2\,|A|\,|\bar A|},\\
+    \Ncut(A,\bar A)     &= c \cdot \frac{\vol(V)}{2\,\vol(A)\,\vol(\bar A)},
+  \end{aligned}
+  \label{eq:cut-k2}
+\end{equation}
+since $\frac{1}{|A|} + \frac{1}{|\bar A|} = \frac{|A| + |\bar A|}{|A|\,|\bar A|} = \frac{n}{|A|\,|\bar A|}$,
+and similarly $\frac{1}{\vol(A)} + \frac{1}{\vol(\bar A)} = \frac{\vol(V)}{\vol(A)\,\vol(\bar A)}$.
+
+\paragraph{The penalty is smallest for balanced partitions.}
+By the AM--GM inequality, $|A|\,|\bar A| = |A|\,(n - |A|) \le n^2/4$, with equality if and only if $|A| = n/2$.
+The function $a \mapsto a(n-a)$ is concave, so on $\{1,\dots,n-1\}$ it is smallest at the endpoints, where it equals $n - 1$.
+Therefore
+\[
+  \frac{2}{n} \;\le\; \frac{n}{2\,|A|\,|\bar A|} \;\le\; \frac{n}{2(n-1)} ,
+\]
+with the lower bound attained when the two clusters have equal size and the upper bound when one cluster is a single vertex.
+Similarly, $\vol(A)\,\vol(\bar A) \le \vol(V)^2/4$, so the penalty factor of $\Ncut$ is at least $2/\vol(V)$, with equality
+when $\vol(A) = \vol(\bar A)$.
+
+As a result, $\RatioCut$ and $\Ncut$ discourage cutting off a single point. For $\Ncut$, if $A = \{v\}$ then
+$\vol(A) = d_v$, so $\Ncut(A, \bar A) = \frac{\vol(V)}{2(\vol(V) - d_v)} > \frac12$ no matter how small $d_v$ is. On the
+data of Figure~\ref{fig:mincut}, the cut isolating the outlier has $\Ncut \approx 0.500$, while the NJW cut has only
+$\Ncut \approx 0.011$.
+
+But precisely because of the added balance condition, MinCut, which is solvable in polynomial time, becomes NP-hard once it
+is turned into $\RatioCut$ or $\Ncut$ \cite{wagner1993between}. Spectral Clustering solves a \emph{relaxed version} of these
+problems, presented in the following subsections.
+
+\subsection{Relaxing RatioCut: the case \texorpdfstring{$k = 2$}{k = 2}}
+\label{sec:relax-k2}
+We start with two clusters because this case shows clearly which eigenvector is used and what the rounding step really
+is. For a partition $(A, \bar A)$ and $n = |V|$, define the vector $f \in \R^n$:
+\begin{equation}
+  f_i =
+  \begin{cases}
+    \sqrt{|\bar A| / |A|}  & \text{if } x_i \in A,\\[2pt]
+    -\sqrt{|A| / |\bar A|} & \text{if } x_i \in \bar A.
+  \end{cases}
+  \label{eq:f-k2}
+\end{equation}
+
+\begin{lemma}
+\label{lem:ratiocut-k2}
+For $f$ defined by \eqref{eq:f-k2}:
+\[
+  f^\top \Lap f = 2n \cdot \RatioCut(A, \bar A), \qquad
+  \sum_{i=1}^n f_i = 0 \;\; (\text{i.e. } f \perp \one), \qquad
+  \|f\|^2 = n .
+\]
+\end{lemma}
+\begin{proof}
+Let $a = \sqrt{|\bar A|/|A|}$, $b = \sqrt{|A|/|\bar A|}$. In \eqref{eq:quadform}, pairs $(i,j)$ on the same side have
+$f_i - f_j = 0$; each pair across the cut (counting both orders $(i,j)$ and $(j,i)$) has $(f_i - f_j)^2 = (a+b)^2$. Hence
+\[
+  f^\top \Lap f
+  = \frac12 \cdot 2 \sum_{x_i \in A,\, x_j \in \bar A} w_{ij} (a + b)^2
+  = \cut(A, \bar A)\,(a + b)^2 .
+\]
+Moreover
+\[
+  (a + b)^2 = \frac{|\bar A|}{|A|} + \frac{|A|}{|\bar A|} + 2
+            = \frac{|A| + |\bar A|}{|A|} + \frac{|A| + |\bar A|}{|\bar A|}
+            = n \Big( \frac{1}{|A|} + \frac{1}{|\bar A|} \Big),
+\]
+so by \eqref{eq:cut-k2}, $f^\top \Lap f = n \cdot \cut(A,\bar A)\big(\frac{1}{|A|} + \frac{1}{|\bar A|}\big) = 2n \cdot \RatioCut(A, \bar A)$.
+
+Next, $\sum_i f_i = |A|\, a - |\bar A|\, b = \sqrt{|A|\,|\bar A|} - \sqrt{|A|\,|\bar A|} = 0$, and
+$\|f\|^2 = |A|\, a^2 + |\bar A|\, b^2 = |\bar A| + |A| = n$.
+\end{proof}
+
+Since $n$ is a constant, RatioCut with $k = 2$ is equivalent to
+\[
+  \min_{A \subset V} f^\top \Lap f \quad \text{subject to } f \text{ of the form } \eqref{eq:f-k2},\; f \perp \one,\; \|f\| = \sqrt{n} .
+\]
+\textbf{Relaxation}: drop the discrete constraint $f_i \in \{a, -b\}$ and keep only the other two:
+\begin{equation}
+  \min_{f \in \R^n} f^\top \Lap f \quad \text{subject to } f \perp \one,\; \|f\| = \sqrt{n} .
+  \label{eq:relaxed-k2}
+\end{equation}
+
+\begin{proposition}
+\label{prop:fiedler}
+Let the eigenvalues of $\Lap$ be $0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n$ with orthonormal eigenvectors
+$u_1 = \one / \sqrt{n},\, u_2, \dots, u_n$. Then the minimum value of \eqref{eq:relaxed-k2} is $n \lambda_2$,
+attained at $f = \sqrt{n}\, u_2$.
+\end{proposition}
+\begin{proof}
+Write $f = \sum_{i=1}^n c_i u_i$. The constraint $f \perp \one$ gives $c_1 = \sqrt{n}\, u_1^\top f = 0$, and
+$\|f\|^2 = \sum_i c_i^2 = n$. As in the proof of Theorem~\ref{thm:rayleigh},
+\[
+  f^\top \Lap f = \sum_{i=2}^n \lambda_i c_i^2 \;\ge\; \lambda_2 \sum_{i=2}^n c_i^2 = n \lambda_2 ,
+\]
+with equality at $f = \sqrt{n}\, u_2$.
+\end{proof}
+
+The eigenvector $u_2$ of the second smallest eigenvalue is called the \emph{Fiedler vector}. The first eigenvector
+$u_1 = \one/\sqrt{n}$ is excluded by the constraint $f \perp \one$: it is the trivial solution, corresponding to not
+splitting the graph at all. The relaxed solution $f$ is real-valued, so it must be \emph{rounded} to a partition; the
+simplest way is to use its sign:
+\[
+  x_i \in A \;\text{ if } f_i \ge 0, \qquad x_i \in \bar A \;\text{ if } f_i < 0 .
+\]
+In the general case of the next subsection, this sign-based rounding is replaced by K-means on the rows of $H$.
+
+\subsection{Relaxing RatioCut: the general case}
+Define the indicator matrix $H\in\R^{n\times k}$:
+\begin{equation}
+  h_{ij} =
+  \begin{cases}
+    1/\sqrt{|A_j|} & \text{if } x_i \in A_j,\\
+    0 & \text{otherwise.}
+  \end{cases}
+  \label{eq:H}
+\end{equation}
+
+\begin{lemma}
+\label{lem:ratiocut-trace}
+For $H$ defined by \eqref{eq:H}, we have $H^\top H = I$ and
+\[
+  \tr(H^\top \Lap H) = 2\,\RatioCut(A_1,\dots,A_k).
+\]
+\end{lemma}
+\begin{proof}
+Let $h_1,\dots,h_k \in \R^n$ be the columns of $H$.
+
+\emph{Proof that $H^\top H = I$:}
+The entry in row $j$, column $l$ of $H^\top H$ is $h_j^\top h_l = \sum_{i=1}^{n} h_{ij} h_{il}$.
+\begin{itemize}
+  \item For $j \neq l$: since $A_1,\dots,A_k$ is a partition, $A_j \cap A_l = \emptyset$, so for every $i$ at least one of
+        $h_{ij}, h_{il}$ is $0$. Hence $h_j^\top h_l = 0$.
+  \item For $j = l$: from \eqref{eq:H},
+  \[
+    h_j^\top h_j
+    = \sum_{i=1}^{n} h_{ij}^2
+    = \sum_{x_i \in A_j} \left(\frac{1}{\sqrt{|A_j|}}\right)^2
+    = |A_j| \cdot \frac{1}{|A_j|}
+    = 1.
+  \]
+\end{itemize}
+Therefore $H^\top H = I$.
+
+\emph{Proof of the trace identity:}
+Apply \eqref{eq:quadform} to each column $h_j$ ($j = 1,\dots,k$), noting that $h_{ij} - h_{lj} = 0$ when $x_i, x_l$ both lie
+in $A_j$ or both lie in $\bar{A}_j$:
+\begin{align*}
+  h_j^\top \Lap h_j
+  &= \frac{1}{2}\sum_{i,l=1}^{n} w_{il}(h_{ij} - h_{lj})^2 \\
+  &= \frac{1}{2}\left(
+       \sum_{x_i \in A_j,\, x_l \in \bar{A}_j} w_{il}\left(\frac{1}{\sqrt{|A_j|}} - 0\right)^2
+     + \sum_{x_i \in \bar{A}_j,\, x_l \in A_j} w_{il}\left(0 - \frac{1}{\sqrt{|A_j|}}\right)^2
+     \right) \\
+  &= \frac{1}{2}\left(
+       \frac{\cut(A_j,\bar{A}_j)}{|A_j|} + \frac{\cut(\bar{A}_j,A_j)}{|A_j|}
+     \right)
+   = \frac{\cut(A_j,\bar{A}_j)}{|A_j|},
+\end{align*}
+where the last equality uses $w_{il} = w_{li}$, which gives $\cut(\bar{A}_j,A_j) = \cut(A_j,\bar{A}_j)$.
+
+Since the $j$-th diagonal entry of $H^\top \Lap H$ is $h_j^\top \Lap h_j$, summing over $j = 1,\dots,k$ and comparing with
+\eqref{eq:ratiocut} gives
+\[
+  \tr(H^\top \Lap H)
+  = \sum_{j=1}^{k} h_j^\top \Lap h_j
+  = \sum_{j=1}^{k} \frac{\cut(A_j,\bar{A}_j)}{|A_j|}
+  = 2\,\RatioCut(A_1,\dots,A_k). \qedhere
+\]
+\end{proof}
+
+The constant factor $2$ does not affect the optimum, so RatioCut is equivalent to
+\begin{equation}
+  \min_{A_1,\dots,A_k} \tr(H^\top \Lap H) \quad \text{subject to } H \text{ of the form } \eqref{eq:H}.
+\end{equation}
+\textbf{Relaxation}: drop the discrete constraint and keep only $H^\top H = I$:
+\begin{equation}
+  \min_{H\in\R^{n\times k}} \tr(H^\top \Lap H) \quad \text{subject to } H^\top H = I.
+  \label{eq:relaxed}
+\end{equation}
+By Theorem~\ref{thm:rayleigh}, the solution of \eqref{eq:relaxed} consists of the $k$ eigenvectors for the $k$ smallest
+eigenvalues of $\Lap$. Since this solution is no longer discrete, a \emph{rounding} step is needed, usually K-means on the
+rows of $H$.
+
+\subsection{Relaxing Ncut}
+The argument is the same as for RatioCut, with the size $|A_j|$ replaced by the volume $\vol(A_j)$.
+Define the indicator matrix $H \in \R^{n\times k}$:
+\begin{equation}
+  h_{ij} =
+  \begin{cases}
+    1/\sqrt{\vol(A_j)} & \text{if } x_i \in A_j,\\
+    0 & \text{otherwise.}
+  \end{cases}
+  \label{eq:H-ncut}
+\end{equation}
+
+\begin{lemma}
+\label{lem:ncut-trace}
+For $H$ defined by \eqref{eq:H-ncut}, we have $H^\top D H = I$ and
+\[
+  \tr(H^\top \Lap H) = 2\,\Ncut(A_1,\dots,A_k).
+\]
+\end{lemma}
+\begin{proof}
+Let $h_1,\dots,h_k$ be the columns of $H$.
+
+\emph{Proof that $H^\top D H = I$:} the entry in row $j$, column $l$ of $H^\top D H$ is $\sum_{i=1}^n d_i\, h_{ij} h_{il}$.
+For $j \ne l$, $A_j \cap A_l = \emptyset$, so every term is $0$. For $j = l$,
+\[
+  \sum_{i=1}^n d_i\, h_{ij}^2 = \sum_{x_i \in A_j} \frac{d_i}{\vol(A_j)} = \frac{\vol(A_j)}{\vol(A_j)} = 1 .
+\]
+
+\emph{Proof of the trace identity:} exactly as in Lemma~\ref{lem:ratiocut-trace}, with $1/\sqrt{|A_j|}$ replaced by
+$1/\sqrt{\vol(A_j)}$:
+\[
+  h_j^\top \Lap h_j
+  = \frac12 \cdot 2 \sum_{x_i \in A_j,\, x_l \in \bar A_j} w_{il} \, \frac{1}{\vol(A_j)}
+  = \frac{\cut(A_j, \bar A_j)}{\vol(A_j)} .
+\]
+Summing over $j$ and comparing with \eqref{eq:ncut}:
+\[
+  \tr(H^\top \Lap H) = \sum_{j=1}^k \frac{\cut(A_j,\bar A_j)}{\vol(A_j)} = 2\,\Ncut(A_1,\dots,A_k). \qedhere
+\]
+\end{proof}
+
+Dropping the discrete constraint and keeping only $H^\top D H = I$ gives the relaxed problem
+\begin{equation}
+  \min_{H \in \R^{n\times k}} \tr(H^\top \Lap H) \quad \text{subject to } H^\top D H = I .
+  \label{eq:relaxed-ncut}
+\end{equation}
+The constraint $H^\top D H = I$ is not of the form required by Theorem~\ref{thm:rayleigh}. Since $d_i > 0$ for all $i$
+(assumption of Definition~\ref{def:laplacian}), we change variables
+\[
+  U = D^{1/2} H, \qquad \text{i.e. } H = D^{-1/2} U .
+\]
+Then $H^\top D H = U^\top U$ and $H^\top \Lap H = U^\top D^{-1/2} \Lap D^{-1/2} U = U^\top \Lsym U$,
+so \eqref{eq:relaxed-ncut} is equivalent to
+\begin{equation}
+  \min_{U \in \R^{n\times k}} \tr(U^\top \Lsym U) \quad \text{subject to } U^\top U = I .
+  \label{eq:relaxed-sym}
+\end{equation}
+By Theorem~\ref{thm:rayleigh}, the solution of \eqref{eq:relaxed-sym} is the matrix $U$ whose columns are the $k$
+eigenvectors for the $k$ smallest eigenvalues of $\Lsym$.
+
+Changing variables back, $H = D^{-1/2} U$. By Proposition~\ref{prop:normalized} (items~2 and~3), the columns of $H$ are the
+$k$ eigenvectors for the $k$ smallest eigenvalues of $\Lrw$, or equivalently solutions of the generalized eigenvalue
+problem $\Lap u = \lambda D u$. Relaxing Ncut thus leads to the normalized Laplacians: using the columns of $H$ directly is
+the algorithm of Shi--Malik \cite{shi2000normalized}, while taking $U$ and normalizing each row is the algorithm of
+Ng--Jordan--Weiss \cite{ng2001spectral} (Section~\ref{sec:algorithm}). As with RatioCut, the solution is continuous and must
+be rounded with K-means on its rows.
+
+\subsection{The random walk view}
+\label{sec:random-walk}
+Ncut also has a probabilistic interpretation \cite{meila2001random}. Consider a random walk $(X_t)_{t \ge 0}$ on the graph:
+from vertex $i$, the next step jumps to vertex $j$ with probability proportional to the edge weight. The transition matrix is
+\[
+  P = D^{-1} W, \qquad p_{ij} = \Pr(X_{t+1} = j \mid X_t = i) = \frac{w_{ij}}{d_i} .
+\]
+By \eqref{eq:Lrw}, $\Lrw = I - P$, so $\Lrw u = \lambda u \iff P u = (1 - \lambda) u$: the eigenvectors for the
+\emph{smallest} eigenvalues of $\Lrw$ are exactly the eigenvectors for the \emph{largest} eigenvalues (close to $1$) of $P$.
+The distribution $\pi_i = d_i / \vol(V)$ is the stationary distribution of the walk, because for every $j$,
+\[
+  \sum_{i=1}^n \pi_i\, p_{ij} = \sum_{i=1}^n \frac{d_i}{\vol(V)} \cdot \frac{w_{ij}}{d_i}
+  = \frac{1}{\vol(V)} \sum_{i=1}^n w_{ji} = \frac{d_j}{\vol(V)} = \pi_j .
+\]
+
+\begin{proposition}
+\label{prop:random-walk}
+Let $X_0$ be distributed according to $\pi$. For $A, B \subset V$, write $\Pr(B \mid A) = \Pr(X_1 \in B \mid X_0 \in A)$.
+Then for every partition $A_1, \dots, A_k$ of $V$,
+\[
+  \Ncut(A_1, \dots, A_k) = \frac12 \sum_{j=1}^{k} \Pr(\bar A_j \mid A_j) .
+\]
+\end{proposition}
+\begin{proof}
+For every $A \subset V$,
+\[
+  \Pr(X_0 \in A,\, X_1 \in \bar A)
+  = \sum_{i \in A,\, j \in \bar A} \pi_i\, p_{ij}
+  = \sum_{i \in A,\, j \in \bar A} \frac{d_i}{\vol(V)} \cdot \frac{w_{ij}}{d_i}
+  = \frac{\cut(A, \bar A)}{\vol(V)},
+\]
+while $\Pr(X_0 \in A) = \sum_{i \in A} \pi_i = \vol(A)/\vol(V)$. Dividing the two gives
+$\Pr(\bar A \mid A) = \cut(A, \bar A)/\vol(A)$. Applying this to $A = A_j$, summing over $j$ and comparing with
+\eqref{eq:ncut} proves the claim.
+\end{proof}
+
+Minimizing Ncut therefore means finding a partition such that the random walk \emph{rarely} jumps from one cluster to
+another: once it enters a cluster, it tends to stay there. This view also explains why the eigenvalues of $P$ close to $1$
+reveal the number of clusters: if the graph has $k$ connected components, the walk never leaves its starting component, and
+$P$ has exactly $k$ eigenvalues equal to $1$ (cf.\ Proposition~\ref{prop:components-norm}).

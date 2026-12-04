@@ -1,0 +1,327 @@
+\section{Spectral Clustering từ góc nhìn lát cắt đồ thị}
+\label{sec:graphcut}
+
+% ĐÂY LÀ SUY DẪN TRUNG TÂM CỦA ĐỒ ÁN — viết đầy đủ từng bước.
+
+\subsection{Các bài toán lát cắt đồ thị}
+Với phân hoạch $V = A_1 \cup \dots \cup A_k$ ($A_i \ne \emptyset$, đôi một rời nhau), đặt $\cut(A,B)=\sum_{i\in A, j\in B} w_{ij}$ và
+$\bar{A} = V\setminus A$:
+\begin{align}
+  \cut(A_1,\dots,A_k)      &= \frac{1}{2}\sum_{i=1}^{k}\cut(A_i,\bar{A}_i), \label{eq:mincut}\\
+  \RatioCut(A_1,\dots,A_k) &= \frac{1}{2}\sum_{i=1}^{k}\frac{\cut(A_i,\bar{A}_i)}{|A_i|}, \label{eq:ratiocut}\\
+  \Ncut(A_1,\dots,A_k)     &= \frac{1}{2}\sum_{i=1}^{k}\frac{\cut(A_i,\bar{A}_i)}{\vol(A_i)}. \label{eq:ncut}
+\end{align}
+\begin{remark}
+  Với $k = 2$, MinCut giải được chính xác trong thời gian đa thức bằng thuật toán Stoer--Wagner \cite{stoer1997simple}.
+\end{remark}
+
+Tuy nhiên, trong thực tế MinCut thường cho kết quả không như kỳ vọng: đáp án của nó hay tách
+\emph{một điểm duy nhất} ra khỏi phần còn lại của đồ thị. Lý do là việc tách riêng một đỉnh $v$
+chỉ tốn đúng $\cut(\{v\}, V\setminus\{v\}) = d_v$, nên luôn có
+\[
+  \min_{A} \cut(A, \bar A) \;\le\; \min_{v} d_v .
+\]
+Với đồ thị tương đồng dựng từ dữ liệu có nhiễu, các điểm ngoại lai có bậc rất nhỏ, trong khi
+lát cắt giữa hai cụm thật gồm rất nhiều cạnh nhỏ cộng lại. Khi đó MinCut cắt rời một điểm ngoại lai
+(Hình~\ref{fig:mincut}, trái) thay vì tách hai cụm chính. Để khắc phục, ta thay MinCut bằng RatioCut \cite{hagen1992new}
+và normalized cut Ncut \cite{shi2000normalized}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{mincut_vs_spectral}
+  \caption{Trên cùng một đồ thị Gaussian dựng từ \texttt{make\_moons} (noise $= 0.12$, $\sigma = 0.2$, $n = 300$):
+  global MinCut (Stoer--Wagner) tách riêng một điểm ngoại lai, trong khi Spectral Clustering (NJW) tìm được hai cụm.}
+  \label{fig:mincut}
+\end{figure}
+
+Khác với MinCut có trọng số mỗi cụm bằng $1$, $\RatioCut$ và $\Ncut$ chia trọng số lát cắt của từng cụm cho kích thước
+  $|A_i|$ hoặc thể tích $\vol(A_i)$, nên cụm càng nhỏ bị phạt càng nặng. Riêng với $k = 2$, chúng viết lại được thành
+  MinCut nhân với một \emph{hệ số phạt mất cân bằng}.
+
+  Cụ thể, xét $k = 2$ với phân hoạch $(A, \bar A)$. Đặt $c = \cut(A,\bar A) = \cut(\bar A, A)$,
+  $n = |V|$ và $\vol(V) = \sum_{i} d_i$. Từ \eqref{eq:mincut}--\eqref{eq:ncut}:
+  \begin{equation}
+    \begin{aligned}
+      \cut(A,\bar A)      &= c,\\
+      \RatioCut(A,\bar A) &= c \cdot \frac{n}{2\,|A|\,|\bar A|},\\
+      \Ncut(A,\bar A)     &= c \cdot \frac{\vol(V)}{2\,\vol(A)\,\vol(\bar A)},
+    \end{aligned}
+    \label{eq:cut-k2}
+  \end{equation}
+  vì $\frac{1}{|A|} + \frac{1}{|\bar A|} = \frac{|A| + |\bar A|}{|A|\,|\bar A|} = \frac{n}{|A|\,|\bar A|}$,
+  và tương tự $\frac{1}{\vol(A)} + \frac{1}{\vol(\bar A)} = \frac{\vol(V)}{\vol(A)\,\vol(\bar A)}$.
+
+  \paragraph{Hệ số phạt nhỏ nhất khi cân bằng.}
+  Theo bất đẳng thức AM--GM, $|A|\,|\bar A| = |A|\,(n - |A|) \le n^2/4$, dấu bằng khi và chỉ khi $|A| = n/2$.
+  Hàm $a \mapsto a(n-a)$ lõm nên trên $\{1,\dots,n-1\}$ nó nhỏ nhất ở hai đầu mút, bằng $n - 1$. Do đó
+  \[
+    \frac{2}{n} \;\le\; \frac{n}{2\,|A|\,|\bar A|} \;\le\; \frac{n}{2(n-1)} ,
+  \]
+  cận dưới đạt khi hai cụm bằng nhau, cận trên đạt khi một cụm chỉ có một đỉnh.
+  Tương tự, $\vol(A)\,\vol(\bar A) \le \vol(V)^2/4$ nên hệ số phạt của $\Ncut$ không nhỏ hơn $2/\vol(V)$,
+  dấu bằng khi $\vol(A) = \vol(\bar A)$.
+
+Nhờ vậy, $\RatioCut$ và $\Ncut$ hạn chế hiện tượng tách đúng một điểm ra khỏi phần còn lại.
+Với $\Ncut$, nếu $A = \{v\}$ thì $\vol(A) = d_v$ nên $\Ncut(A, \bar A) = \frac{\vol(V)}{2(\vol(V) - d_v)} > \frac12$
+bất kể $d_v$ nhỏ đến đâu. Trên dữ liệu ở Hình~\ref{fig:mincut}, lát cắt tách điểm ngoại lai có
+$\Ncut \approx 0.500$, còn lát cắt của NJW chỉ có $\Ncut \approx 0.011$.
+
+Nhưng cũng chính vì có thêm điều kiện cân bằng, bài toán MinCut vốn giải được trong thời gian đa thức
+trở thành NP-hard khi chuyển sang $\RatioCut$ hay $\Ncut$ \cite{wagner1993between}.
+Spectral Clustering giải \emph{phiên bản nới lỏng} của chúng, trình bày trong các mục dưới đây.
+
+\subsection{Nới lỏng RatioCut: trường hợp \texorpdfstring{$k = 2$}{k = 2}}
+\label{sec:relax-k2}
+Ta bắt đầu với trường hợp hai cụm vì nó cho thấy rõ vector riêng nào được dùng và bước làm tròn
+thực chất là gì. Với phân hoạch $(A, \bar A)$ và $n = |V|$, định nghĩa vector $f \in \R^n$:
+\begin{equation}
+  f_i =
+  \begin{cases}
+    \sqrt{|\bar A| / |A|}  & \text{nếu } x_i \in A,\\[2pt]
+    -\sqrt{|A| / |\bar A|} & \text{nếu } x_i \in \bar A.
+  \end{cases}
+  \label{eq:f-k2}
+\end{equation}
+
+\begin{lemma}
+\label{lem:ratiocut-k2}
+Với $f$ định nghĩa bởi \eqref{eq:f-k2}:
+\[
+  f^\top \Lap f = 2n \cdot \RatioCut(A, \bar A), \qquad
+  \sum_{i=1}^n f_i = 0 \;\; (\text{tức } f \perp \one), \qquad
+  \|f\|^2 = n .
+\]
+\end{lemma}
+\begin{proof}
+Đặt $a = \sqrt{|\bar A|/|A|}$, $b = \sqrt{|A|/|\bar A|}$. Theo \eqref{eq:quadform}, các cặp $(i,j)$ cùng phía
+có $f_i - f_j = 0$; mỗi cặp nằm hai bên lát cắt (tính cả hai thứ tự $(i,j)$ và $(j,i)$) có $(f_i - f_j)^2 = (a+b)^2$. Do đó
+\[
+  f^\top \Lap f
+  = \frac12 \cdot 2 \sum_{x_i \in A,\, x_j \in \bar A} w_{ij} (a + b)^2
+  = \cut(A, \bar A)\,(a + b)^2 .
+\]
+Mà
+\[
+  (a + b)^2 = \frac{|\bar A|}{|A|} + \frac{|A|}{|\bar A|} + 2
+            = \frac{|A| + |\bar A|}{|A|} + \frac{|A| + |\bar A|}{|\bar A|}
+            = n \Big( \frac{1}{|A|} + \frac{1}{|\bar A|} \Big),
+\]
+nên theo \eqref{eq:cut-k2}, $f^\top \Lap f = n \cdot \cut(A,\bar A)\big(\frac{1}{|A|} + \frac{1}{|\bar A|}\big) = 2n \cdot \RatioCut(A, \bar A)$.
+
+Tiếp theo, $\sum_i f_i = |A|\, a - |\bar A|\, b = \sqrt{|A|\,|\bar A|} - \sqrt{|A|\,|\bar A|} = 0$, và
+$\|f\|^2 = |A|\, a^2 + |\bar A|\, b^2 = |\bar A| + |A| = n$.
+\end{proof}
+
+Vì $n$ là hằng số, bài toán RatioCut với $k = 2$ tương đương với
+\[
+  \min_{A \subset V} f^\top \Lap f \quad \text{với ràng buộc } f \text{ có dạng } \eqref{eq:f-k2},\; f \perp \one,\; \|f\| = \sqrt{n} .
+\]
+\textbf{Nới lỏng}: bỏ ràng buộc rời rạc $f_i \in \{a, -b\}$, chỉ giữ hai ràng buộc còn lại:
+\begin{equation}
+  \min_{f \in \R^n} f^\top \Lap f \quad \text{với ràng buộc } f \perp \one,\; \|f\| = \sqrt{n} .
+  \label{eq:relaxed-k2}
+\end{equation}
+
+\begin{proposition}
+\label{prop:fiedler}
+Giả sử các trị riêng của $\Lap$ là $0 = \lambda_1 \le \lambda_2 \le \dots \le \lambda_n$ với các vector riêng trực chuẩn
+$u_1 = \one / \sqrt{n},\, u_2, \dots, u_n$. Khi đó giá trị nhỏ nhất của \eqref{eq:relaxed-k2} là $n \lambda_2$,
+đạt tại $f = \sqrt{n}\, u_2$.
+\end{proposition}
+\begin{proof}
+Viết $f = \sum_{i=1}^n c_i u_i$. Ràng buộc $f \perp \one$ cho $c_1 = \sqrt{n}\, u_1^\top f = 0$, còn
+$\|f\|^2 = \sum_i c_i^2 = n$. Như trong chứng minh Định lý~\ref{thm:rayleigh},
+\[
+  f^\top \Lap f = \sum_{i=2}^n \lambda_i c_i^2 \;\ge\; \lambda_2 \sum_{i=2}^n c_i^2 = n \lambda_2 ,
+\]
+và dấu bằng đạt tại $f = \sqrt{n}\, u_2$.
+\end{proof}
+
+Vector riêng $u_2$ ứng với trị riêng nhỏ thứ hai được gọi là \emph{vector Fiedler}. Vector riêng thứ nhất
+$u_1 = \one/\sqrt{n}$ bị loại bởi ràng buộc $f \perp \one$: nó là nghiệm tầm thường, ứng với việc không chia đồ thị.
+Nghiệm nới lỏng $f$ nhận giá trị thực nên cần \emph{làm tròn} về một phân hoạch; cách đơn giản nhất là dùng dấu:
+\[
+  x_i \in A \;\text{ nếu } f_i \ge 0, \qquad x_i \in \bar A \;\text{ nếu } f_i < 0 .
+\]
+Trong trường hợp tổng quát ở mục sau, bước làm tròn theo dấu này được thay bằng K-means trên các hàng của $H$.
+
+\subsection{Nới lỏng RatioCut: trường hợp tổng quát}
+Định nghĩa ma trận chỉ thị $H\in\R^{n\times k}$:
+\begin{equation}
+  h_{ij} =
+  \begin{cases}
+    1/\sqrt{|A_j|} & \text{nếu } x_i \in A_j,\\
+    0 & \text{ngược lại.}
+  \end{cases}
+  \label{eq:H}
+\end{equation}
+
+\begin{lemma}
+\label{lem:ratiocut-trace}
+Với $H$ định nghĩa bởi \eqref{eq:H}, ta có $H^\top H = I$ và
+\[
+  \tr(H^\top \Lap H) = 2\,\RatioCut(A_1,\dots,A_k).
+\]
+\end{lemma}
+\begin{proof}
+Gọi $h_1,\dots,h_k \in \R^n$ là các cột của ma trận $H$.
+
+\emph{Chứng minh $H^\top H = I$:}
+Phần tử ở hàng $j$, cột $l$ của $H^\top H$ là $h_j^\top h_l = \sum_{i=1}^{n} h_{ij} h_{il}$.
+\begin{itemize}
+  \item Với $j \neq l$: do $A_1,\dots,A_k$ là một phân hoạch nên $A_j \cap A_l = \emptyset$, suy ra với mọi $i$ có ít nhất một trong hai giá trị $h_{ij}, h_{il}$ bằng $0$. Do đó $h_j^\top h_l = 0$.
+  \item Với $j = l$: từ \eqref{eq:H},
+  \[
+    h_j^\top h_j
+    = \sum_{i=1}^{n} h_{ij}^2
+    = \sum_{x_i \in A_j} \left(\frac{1}{\sqrt{|A_j|}}\right)^2
+    = |A_j| \cdot \frac{1}{|A_j|}
+    = 1.
+  \]
+\end{itemize}
+Vậy $H^\top H = I$.
+
+\emph{Chứng minh đẳng thức vết:}
+Áp dụng \eqref{eq:quadform} cho từng cột $h_j$ ($j = 1,\dots,k$), lưu ý rằng $h_{ij} - h_{lj} = 0$ khi $x_i, x_l$ cùng thuộc $A_j$ hoặc cùng thuộc $\bar{A}_j$:
+\begin{align*}
+  h_j^\top \Lap h_j
+  &= \frac{1}{2}\sum_{i,l=1}^{n} w_{il}(h_{ij} - h_{lj})^2 \\
+  &= \frac{1}{2}\left(
+       \sum_{x_i \in A_j,\, x_l \in \bar{A}_j} w_{il}\left(\frac{1}{\sqrt{|A_j|}} - 0\right)^2
+     + \sum_{x_i \in \bar{A}_j,\, x_l \in A_j} w_{il}\left(0 - \frac{1}{\sqrt{|A_j|}}\right)^2
+     \right) \\
+  &= \frac{1}{2}\left(
+       \frac{\cut(A_j,\bar{A}_j)}{|A_j|} + \frac{\cut(\bar{A}_j,A_j)}{|A_j|}
+     \right)
+   = \frac{\cut(A_j,\bar{A}_j)}{|A_j|},
+\end{align*}
+trong đó đẳng thức cuối suy ra từ tính đối xứng $w_{il} = w_{li}$ (nên $\cut(\bar{A}_j,A_j) = \cut(A_j,\bar{A}_j)$).
+
+Vì phần tử đường chéo thứ $j$ của $H^\top \Lap H$ là $h_j^\top \Lap h_j$, cộng theo $j = 1,\dots,k$ và đối chiếu với \eqref{eq:ratiocut} ta được:
+\[
+  \tr(H^\top \Lap H)
+  = \sum_{j=1}^{k} h_j^\top \Lap h_j
+  = \sum_{j=1}^{k} \frac{\cut(A_j,\bar{A}_j)}{|A_j|}
+  = 2\,\RatioCut(A_1,\dots,A_k). \qedhere
+\]
+\end{proof}
+
+Hệ số hằng $2$ không ảnh hưởng tới nghiệm tối ưu, nên bài toán RatioCut tương đương với
+\begin{equation}
+  \min_{A_1,\dots,A_k} \tr(H^\top \Lap H) \quad \text{với ràng buộc } H \text{ có dạng } \eqref{eq:H}.
+\end{equation}
+\textbf{Nới lỏng}: bỏ ràng buộc rời rạc, chỉ giữ $H^\top H = I$:
+\begin{equation}
+  \min_{H\in\R^{n\times k}} \tr(H^\top \Lap H) \quad \text{với ràng buộc } H^\top H = I.
+  \label{eq:relaxed}
+\end{equation}
+Theo Định lý~\ref{thm:rayleigh}, nghiệm của \eqref{eq:relaxed} là $k$ vector riêng ứng với
+$k$ trị riêng nhỏ nhất của $\Lap$. Vì nghiệm này không còn rời rạc, ta cần một bước
+\emph{làm tròn}, thường dùng K-means trên các hàng của $H$.
+
+\subsection{Nới lỏng Ncut}
+Lập luận tương tự RatioCut, chỉ thay kích thước $|A_j|$ bằng thể tích $\vol(A_j)$.
+Định nghĩa ma trận chỉ thị $H \in \R^{n\times k}$:
+\begin{equation}
+  h_{ij} =
+  \begin{cases}
+    1/\sqrt{\vol(A_j)} & \text{nếu } x_i \in A_j,\\
+    0 & \text{ngược lại.}
+  \end{cases}
+  \label{eq:H-ncut}
+\end{equation}
+
+\begin{lemma}
+\label{lem:ncut-trace}
+Với $H$ định nghĩa bởi \eqref{eq:H-ncut}, ta có $H^\top D H = I$ và
+\[
+  \tr(H^\top \Lap H) = 2\,\Ncut(A_1,\dots,A_k).
+\]
+\end{lemma}
+\begin{proof}
+Gọi $h_1,\dots,h_k$ là các cột của $H$.
+
+\emph{Chứng minh $H^\top D H = I$:} phần tử hàng $j$, cột $l$ của $H^\top D H$ là $\sum_{i=1}^n d_i\, h_{ij} h_{il}$.
+Với $j \ne l$, $A_j \cap A_l = \emptyset$ nên mọi số hạng bằng $0$. Với $j = l$,
+\[
+  \sum_{i=1}^n d_i\, h_{ij}^2 = \sum_{x_i \in A_j} \frac{d_i}{\vol(A_j)} = \frac{\vol(A_j)}{\vol(A_j)} = 1 .
+\]
+
+\emph{Chứng minh đẳng thức vết:} giống hệt Bổ đề~\ref{lem:ratiocut-trace}, thay $1/\sqrt{|A_j|}$ bằng $1/\sqrt{\vol(A_j)}$:
+\[
+  h_j^\top \Lap h_j
+  = \frac12 \cdot 2 \sum_{x_i \in A_j,\, x_l \in \bar A_j} w_{il} \, \frac{1}{\vol(A_j)}
+  = \frac{\cut(A_j, \bar A_j)}{\vol(A_j)} .
+\]
+Cộng theo $j$ và đối chiếu với \eqref{eq:ncut}:
+\[
+  \tr(H^\top \Lap H) = \sum_{j=1}^k \frac{\cut(A_j,\bar A_j)}{\vol(A_j)} = 2\,\Ncut(A_1,\dots,A_k). \qedhere
+\]
+\end{proof}
+
+Bỏ ràng buộc rời rạc, chỉ giữ $H^\top D H = I$, ta được bài toán nới lỏng
+\begin{equation}
+  \min_{H \in \R^{n\times k}} \tr(H^\top \Lap H) \quad \text{với ràng buộc } H^\top D H = I .
+  \label{eq:relaxed-ncut}
+\end{equation}
+Ràng buộc $H^\top D H = I$ không có dạng của Định lý~\ref{thm:rayleigh}. Vì $d_i > 0$ với mọi $i$
+(giả thiết ở Định nghĩa~\ref{def:laplacian}), ta đổi biến
+\[
+  U = D^{1/2} H, \qquad \text{tức } H = D^{-1/2} U .
+\]
+Khi đó $H^\top D H = U^\top U$ và $H^\top \Lap H = U^\top D^{-1/2} \Lap D^{-1/2} U = U^\top \Lsym U$,
+nên \eqref{eq:relaxed-ncut} tương đương với
+\begin{equation}
+  \min_{U \in \R^{n\times k}} \tr(U^\top \Lsym U) \quad \text{với ràng buộc } U^\top U = I .
+  \label{eq:relaxed-sym}
+\end{equation}
+Theo Định lý~\ref{thm:rayleigh}, nghiệm của \eqref{eq:relaxed-sym} là ma trận $U$ có các cột là $k$ vector riêng
+ứng với $k$ trị riêng nhỏ nhất của $\Lsym$.
+
+Đổi biến ngược lại, $H = D^{-1/2} U$. Theo Mệnh đề~\ref{prop:normalized} (ý~2 và~3), các cột của $H$ là
+$k$ vector riêng ứng với $k$ trị riêng nhỏ nhất của $\Lrw$, hay tương đương là nghiệm của bài toán trị riêng
+suy rộng $\Lap u = \lambda D u$. Như vậy nới lỏng Ncut dẫn tới các Laplacian chuẩn hóa: dùng trực tiếp các cột của $H$
+là thuật toán của Shi--Malik \cite{shi2000normalized}, còn lấy $U$ rồi chuẩn hóa từng hàng là thuật toán của
+Ng--Jordan--Weiss \cite{ng2001spectral} (Mục~\ref{sec:algorithm}). Cũng như với RatioCut, nghiệm thu được là liên tục
+và cần được làm tròn bằng K-means trên các hàng.
+
+\subsection{Góc nhìn bước ngẫu nhiên}
+\label{sec:random-walk}
+Ncut còn có một cách hiểu xác suất \cite{meila2001random}. Xét bước ngẫu nhiên $(X_t)_{t \ge 0}$ trên đồ thị:
+đang ở đỉnh $i$, bước tiếp theo nhảy sang đỉnh $j$ với xác suất tỉ lệ với trọng số cạnh. Ma trận chuyển là
+\[
+  P = D^{-1} W, \qquad p_{ij} = \Pr(X_{t+1} = j \mid X_t = i) = \frac{w_{ij}}{d_i} .
+\]
+Theo \eqref{eq:Lrw}, $\Lrw = I - P$, nên $\Lrw u = \lambda u \iff P u = (1 - \lambda) u$: các vector riêng ứng với
+trị riêng \emph{nhỏ nhất} của $\Lrw$ chính là các vector riêng ứng với trị riêng \emph{lớn nhất} (gần $1$) của $P$.
+Phân phối $\pi_i = d_i / \vol(V)$ là phân phối dừng của bước ngẫu nhiên, vì với mọi $j$,
+\[
+  \sum_{i=1}^n \pi_i\, p_{ij} = \sum_{i=1}^n \frac{d_i}{\vol(V)} \cdot \frac{w_{ij}}{d_i}
+  = \frac{1}{\vol(V)} \sum_{i=1}^n w_{ji} = \frac{d_j}{\vol(V)} = \pi_j .
+\]
+
+\begin{proposition}
+\label{prop:random-walk}
+Giả sử $X_0$ có phân phối $\pi$. Với $A, B \subset V$, đặt $\Pr(B \mid A) = \Pr(X_1 \in B \mid X_0 \in A)$. Khi đó với mọi phân hoạch
+$A_1, \dots, A_k$ của $V$,
+\[
+  \Ncut(A_1, \dots, A_k) = \frac12 \sum_{j=1}^{k} \Pr(\bar A_j \mid A_j) .
+\]
+\end{proposition}
+\begin{proof}
+Với mọi $A \subset V$,
+\[
+  \Pr(X_0 \in A,\, X_1 \in \bar A)
+  = \sum_{i \in A,\, j \in \bar A} \pi_i\, p_{ij}
+  = \sum_{i \in A,\, j \in \bar A} \frac{d_i}{\vol(V)} \cdot \frac{w_{ij}}{d_i}
+  = \frac{\cut(A, \bar A)}{\vol(V)},
+\]
+còn $\Pr(X_0 \in A) = \sum_{i \in A} \pi_i = \vol(A)/\vol(V)$. Chia hai đẳng thức được
+$\Pr(\bar A \mid A) = \cut(A, \bar A)/\vol(A)$. Áp dụng cho $A = A_j$, cộng theo $j$ và so với \eqref{eq:ncut}
+ta được điều phải chứng minh.
+\end{proof}
+
+Như vậy cực tiểu Ncut nghĩa là tìm phân hoạch sao cho bước ngẫu nhiên \emph{hiếm khi} nhảy từ một cụm sang cụm khác:
+đã đi vào cụm nào thì nó có xu hướng ở lại trong cụm đó. Cách nhìn này cũng giải thích vì sao trị riêng của $P$
+gần $1$ cho biết số cụm: nếu đồ thị có $k$ thành phần liên thông thì bước ngẫu nhiên không bao giờ rời thành phần
+xuất phát, và $P$ có đúng $k$ trị riêng bằng $1$ (tương ứng Mệnh đề~\ref{prop:components-norm}).
