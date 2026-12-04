@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from spectral import eigengap_k, gaussian_affinity, knn_affinity, laplacian, spectral_embedding  # noqa: E402
+from spectral import eigengap_k, gaussian_affinity, knn_affinity, laplacian, spectral_embedding
 
 rng = np.random.default_rng(0)
 
