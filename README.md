@@ -1,6 +1,6 @@
 # CS115.R11-UIT-25521505
 
-Đồ án cuối kì môn CS115 - Math for Computer Science, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.
+Đồ án cuối kì môn CS115 - Mathematics for Computer Science, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.
 
 Đề tài: Spectral Clustering.
 
