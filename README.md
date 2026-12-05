@@ -4,7 +4,7 @@
 
 Đề tài: Spectral Clustering.
 
-- Sinh viên: Phan Minh Quân – 25521505
+- Sinh viên: Phan Minh Quân - 25521505
 - GVHD: TS. Dương Việt Hằng
 - Nguồn chính: U. von Luxburg, *A Tutorial on Spectral Clustering*, Statistics and Computing 17(4), 2007.
 
