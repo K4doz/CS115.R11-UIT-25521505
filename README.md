@@ -19,7 +19,7 @@
 
 ## Đồ án cuối kì
 
-- **Đề tài**: Spectral Clustering - từ lý thuyết đồ thị và đại số tuyến tính đến bài toán phân cụm
+- **Đề tài**: Spectral Clustering
 - **Nguồn chính**: U. von Luxburg, *A Tutorial on Spectral Clustering*, Statistics and Computing 17(4), 2007
 - **Sinh viên thực hiện**:
 
