@@ -2,7 +2,7 @@
 
 Đồ án cuối kì môn CS115 - Math for Computer Science, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.
 
-Đề tài: Spectral Clustering - từ lý thuyết đồ thị và đại số tuyến tính đến bài toán phân cụm.
+Đề tài: Spectral Clustering.
 
 - Sinh viên: Phan Minh Quân – 25521505
 - GVHD: TS. Dương Việt Hằng
