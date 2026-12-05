@@ -1401,7 +1401,7 @@ const Cover: Page = () => (
           lineHeight: 1,
         }}
       >
-        Spectral <Em>Clustering</Em>
+        <Em>Spectral</Em> Clustering
       </h1>
       <div style={{ marginTop: 24, fontSize: 36, color: c.soft }}>Từ lý thuyết đồ thị và đại số tuyến tính đến bài toán phân cụm</div>
       <Note style={{ marginTop: 34 }}>GVHD: TS. Dương Việt Hằng · SV: Phan Minh Quân · 25521505</Note>
@@ -2188,7 +2188,7 @@ const Sensitivity: Page = () => (
     <Left width={1680} top={190}>
       <Kicker>Circles · NJW · trung bình 5 seed</Kicker>
       <Title>
-        Đồ thị quan trọng <Em>hơn biến thể</Em>
+        <Em>Đồ thị</Em> quan trọng hơn <Em>biến thể</Em>
       </Title>
     </Left>
     <div className="fi" style={{ position: 'absolute', left: 200, top: 440, ...delay(0.5) }}>
