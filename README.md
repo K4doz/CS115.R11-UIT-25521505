@@ -30,7 +30,6 @@ Mọi kết quả trong báo cáo được chạy trên máy sau:
 | Hệ điều hành | Windows 11 Home 64-bit (10.0.26300) |
 | CPU | Intel Core i7-14700HX (20 nhân / 28 luồng) |
 | RAM | 16 GB |
-| GPU | NVIDIA GeForce RTX 4060 Laptop (không dùng, code chạy hoàn toàn trên CPU) |
 | Python | 3.14.7 · NumPy 2.5.3 · SciPy 1.18.1 · scikit-learn 1.9.1 · Matplotlib 3.11.2 |
 | LaTeX | MiKTeX 26.5 (XeTeX) + biber |
 | Node.js | 24.19.0 (chỉ cho slide) |
