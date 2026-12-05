@@ -21,6 +21,22 @@ code/
 slides/        Slide thuyết trình (React, open-slide)
 ```
 
+## Môi trường thực nghiệm
+
+Mọi kết quả trong báo cáo được chạy trên máy sau:
+
+| | |
+|---|---|
+| Hệ điều hành | Windows 11 Home 64-bit (10.0.26300) |
+| CPU | Intel Core i7-14700HX (20 nhân / 28 luồng) |
+| RAM | 16 GB |
+| GPU | NVIDIA GeForce RTX 4060 Laptop (không dùng, code chạy hoàn toàn trên CPU) |
+| Python | 3.14.7 · NumPy 2.5.3 · SciPy 1.18.1 · scikit-learn 1.9.1 · Matplotlib 3.11.2 |
+| LaTeX | MiKTeX 26.5 (XeTeX) + biber |
+| Node.js | 24.19.0 (chỉ cho slide) |
+
+Code chỉ dùng thư viện Python đa nền tảng nên chạy được trên Linux và macOS. Thời gian chạy ở script 03 phụ thuộc máy; khi đo, máy cắm sạc và đặt `OMP_NUM_THREADS=8`.
+
 ## Chạy code
 
 ```bash
@@ -43,7 +59,25 @@ Các kết quả ngẫu nhiên lặp 10 seed (42..51); hình vẽ dùng seed 42.
 
 ## Biên dịch báo cáo
 
-XeLaTeX + biber. Trên máy có TinyTeX: `powershell -ExecutionPolicy Bypass -File report/build.ps1`. Hoặc nén thư mục `report/` lên Overleaf, chọn compiler XeLaTeX.
+XeLaTeX + biber, font CMU (gói `cm-unicode`, có sẵn trong TeX Live đầy đủ và MiKTeX). Bản tiếng Anh làm y hệt trong thư mục `report_en/`.
+
+**Windows (MiKTeX):**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File report/build.ps1
+```
+
+**Linux / macOS (TeX Live hoặc MacTeX):** `build.ps1` là script PowerShell nên không chạy được ở đây; dùng `latexmk`, nó tự gọi XeLaTeX và biber đủ số lần:
+
+```bash
+cd report
+latexmk -xelatex -outdir=build main.tex
+cp build/main.pdf main.pdf
+```
+
+Trên Ubuntu/Debian cần `texlive-xetex texlive-lang-other texlive-fonts-extra biber latexmk` (hoặc `texlive-full`).
+
+**Hoặc Overleaf:** nén thư mục `report/` thành zip, *New Project → Upload Project*, chọn compiler XeLaTeX.
 
 ## Chạy slide
 
@@ -59,3 +93,4 @@ Bản trình chiếu mượt nhất: `npm run build` rồi `npm run preview`, m�
 
 - Ảnh Ulrike von Luxburg: machinelearningforscience.de (ĐH Tübingen).
 - Font: Be Vietnam Pro, Instrument Serif, JetBrains Mono, Newsreader (SIL Open Font License).
+- Font công thức trong slide: Latin Modern Math (GUST Font License).
