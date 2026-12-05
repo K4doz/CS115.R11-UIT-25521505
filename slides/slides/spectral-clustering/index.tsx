@@ -13,6 +13,8 @@ import './assets/fonts/fonts.css';
 import mathJson from './assets/math.json';
 import kmeansImg from './assets/kmeans_moons.png';
 import mincutImg from './assets/mincut.png';
+import claudeLogo from './assets/logos/claude.svg';
+import geminiLogo from './assets/logos/gemini.svg';
 import repoQr from '@assets/Repo_qrcode_static.png';
 import scenesJson from './assets/scenes.json';
 
@@ -88,7 +90,7 @@ const stagger = Array.from(
   (_, i) => `.stg > :nth-child(${i + 1}) { animation-delay: ${(0.2 + 0.12 * i).toFixed(2)}s; }`,
 ).join('\n');
 const css = `
-  .mx math { display: inline math; math-style: normal; font-family: "Cambria Math", "STIX Two Math", math; }
+  .mx math { display: inline math; math-style: normal; font-family: "Latin Modern Math", "Cambria Math", math; }
   .mx annotation { display: none; }
   @keyframes rv-in { from { opacity: 0; transform: translate3d(0, 34px, 0); } }
   @keyframes fade-in { from { opacity: 0; } }
@@ -967,7 +969,21 @@ const Timeline = ({ acts, top }: { acts: Act[]; top: number }) => {
               </h3>
               <p style={{ margin: '16px 0 0', fontSize: 25, lineHeight: 1.45, color: c.soft }}>{a.desc}</p>
               {a.tag && (
-                <div style={{ marginTop: 16, fontFamily: mono, fontSize: 16, letterSpacing: '0.16em', textTransform: 'uppercase', color: col }}>
+                <div
+                  style={{
+                    marginTop: 18,
+                    display: 'inline-flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    fontFamily: mono,
+                    fontSize: 17,
+                    letterSpacing: '0.18em',
+                    textTransform: 'uppercase',
+                    color: col,
+                    textShadow: `0 0 12px ${col}66`,
+                  }}
+                >
+                  <i style={{ width: 9, height: 9, borderRadius: '50%', background: col, boxShadow: `0 0 10px ${col}, 0 0 22px ${col}88` }} />
                   {a.tag}
                 </div>
               )}
@@ -1187,20 +1203,20 @@ const Console = ({
     <div
       style={{
         display: 'flex',
-        gap: 8,
         alignItems: 'center',
-        padding: '13px 18px',
-        borderBottom: '1px solid rgba(255,255,255,0.07)',
-        color: c.muted,
+        gap: 8,
+        padding: '14px 20px',
+        borderBottom: '1px solid rgba(255,255,255,0.06)',
         fontSize: 14,
-        letterSpacing: '0.12em',
+        letterSpacing: '0.14em',
         textTransform: 'uppercase',
+        color: c.muted,
       }}
     >
-      <i style={{ width: 11, height: 11, borderRadius: '50%', background: accent }} />
-      <i style={{ width: 11, height: 11, borderRadius: '50%', background: '#3a3d45' }} />
-      <i style={{ width: 11, height: 11, borderRadius: '50%', background: '#3a3d45' }} />
-      <span style={{ marginLeft: 10 }}>{title}</span>
+      <i style={{ width: 10, height: 10, borderRadius: '50%', background: accent }} />
+      <i style={{ width: 10, height: 10, borderRadius: '50%', background: c.dim }} />
+      <i style={{ width: 10, height: 10, borderRadius: '50%', background: c.dim, marginRight: 12 }} />
+      {title}
     </div>
     <div style={{ padding: '16px 0 20px' }}>
       {lines.map((ln, i) => (
@@ -1694,7 +1710,7 @@ const Cuts: Page = () => (
     <Left width={1600} top={190}>
       <Kicker>Phạt mất cân bằng</Kicker>
       <Title>
-        Chia cut cho <Em>kích thước</Em> của mỗi phần
+        {'Chia lát cắt cho '}<Em>kích thước</Em> của mỗi phần
       </Title>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24, marginTop: 40 }}>
         <M k="ratiocut" size={52} />
@@ -1969,10 +1985,10 @@ const Method: Page = () => (
     <Left width={600} top={190}>
       <Kicker color={c.green}>Phương pháp</Kicker>
       <Title size={72}>
-        4 phương pháp,<br /><Em color={c.green}>tự cài</Em>
+        Cài đặt 3 biến thể<br /><Em color={c.green}>Spectral Clustering</Em>
       </Title>
       <Body style={{ fontSize: 30 }}>
-        K-means (scikit-learn) làm mốc. Ba biến thể spectral cài bằng NumPy/SciPy, chung một hàm.
+        Ba biến thể cài bằng NumPy/SciPy, chung một hàm. K-means cài đặt qua scikit-learn làm mốc so sánh.
       </Body>
       <Body style={{ fontSize: 30 }}>
         Mặc định: đồ thị k-NN 10 láng giềng, <i>k</i> bằng số cụm thật.
@@ -2093,7 +2109,7 @@ const Verify: Page = () => (
       <Body style={{ fontSize: 28, marginTop: 14 }}>lần chạy trùng nhãn scikit-learn (ARI = 1)</Body>
     </Left>
     <div style={{ position: 'absolute', left: 820, top: 200, width: 980 }}>
-      <Console title="kiểm chứng" accent={c.green} size={19} start={0.9} step={0.13} lines={VERIFY_LINES} />
+      <Console title="validator" accent={c.green} size={19} start={0.9} step={0.13} lines={VERIFY_LINES} />
     </div>
   </Shell>
 );
@@ -2638,6 +2654,85 @@ const References: Page = () => (
   </Shell>
 );
 
+const CLAUDE_ORANGE = '#d97757';
+
+const logo = (src: string, alt: string) => <img src={src} alt={alt} style={{ width: 58, height: 58, display: 'block' }} />;
+
+const ADVISORS = [
+  {
+    logo: logo(claudeLogo, 'Logo Claude'),
+    name: 'Colody Caul',
+    aka: 'a.k.a. Claude Code',
+    color: CLAUDE_ORANGE,
+    jobs: ['Hỗ trợ cài đặt thuật toán', 'Hỗ trợ dựng slide', 'Cố vấn nội dung'],
+  },
+  {
+    logo: logo(geminiLogo, 'Logo Gemini'),
+    name: 'Jane Me Nile',
+    aka: 'a.k.a. Gemini',
+    color: c.blue,
+    jobs: ['Cố vấn phản biện báo cáo', 'Tìm lỗi trong báo cáo', 'Góp ý chỉnh sửa'],
+  },
+];
+
+const Advisors: Page = () => (
+  <Shell section="Lời cảm ơn · Cố vấn">
+    <Left width={1680} top={170}>
+      <Kicker>Lời cảm ơn đặc biệt</Kicker>
+      <Title>
+        Hai cố vấn <Em>làm việc không lương</Em>
+      </Title>
+    </Left>
+    <div style={{ position: 'absolute', left: PAD, right: PAD, top: 410, display: 'flex', gap: 72 }}>
+      {ADVISORS.map((a, i) => (
+        <div
+          key={a.name}
+          className="rv"
+          style={{
+            flex: 1,
+            padding: '40px 44px',
+            background: 'rgba(14,16,22,0.82)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 'var(--osd-radius)',
+            boxShadow: `0 40px 80px -40px rgba(0,0,0,0.9), 0 0 50px ${a.color}1f`,
+            ...delay(0.5 + 0.25 * i),
+          }}
+        >
+          <div style={{ display: 'flex', gap: 28, alignItems: 'center' }}>
+            <div
+              style={{
+                flex: 'none',
+                width: 96,
+                height: 96,
+                borderRadius: '50%',
+                display: 'grid',
+                placeItems: 'center',
+                border: `2px solid ${a.color}`,
+                boxShadow: glow(a.color, 30, '59'),
+              }}
+            >
+              {a.logo}
+            </div>
+            <div>
+              <div style={{ fontFamily: 'var(--osd-font-display)', fontSize: 52, lineHeight: 1 }}>{a.name}</div>
+              <div style={{ marginTop: 12, fontFamily: mono, fontSize: 17, letterSpacing: '0.12em', color: c.muted }}>{a.aka}</div>
+            </div>
+          </div>
+          {a.jobs.map((w) => (
+            <div key={w} style={{ display: 'flex', gap: 14, marginTop: 18, fontSize: 28, lineHeight: 1.4, color: c.soft }}>
+              <span style={{ color: a.color, fontFamily: mono }}>+</span>
+              {w}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+    <Note className="fi" style={{ position: 'absolute', left: PAD, bottom: 120, ...delay(1.3) }}>
+      Mọi sai sót còn lại trong đồ án thuộc về sinh viên. Không cố vấn nào bị hại trong quá trình thực hiện.
+    </Note>
+  </Shell>
+);
+
 const Repo: Page = () => (
   <Shell section="Mã nguồn · Báo cáo">
     <Left width={900} top={230}>
@@ -2681,9 +2776,9 @@ const Thanks: Page = () => (
           lineHeight: 1,
         }}
       >
-        Cảm ơn <Em>thầy cô và các bạn</Em>
+        Cảm ơn <Em>cô và các bạn</Em>
       </h1>
-      <Note style={{ marginTop: 40 }}>Mã nguồn và lệnh tái lập mọi thí nghiệm: thư mục code/ · README.md</Note>
+      <p style={{ margin: '44px 0 0', fontSize: 36, lineHeight: 1.5, color: c.soft }}>Nếu có câu hỏi, các bạn cứ mạnh dạn hỏi, mình rất sẵn lòng giải đáp.</p>
     </div>
   </Shell>
 );
@@ -2727,12 +2822,13 @@ export default [
   Future,
   MainSource,
   References,
+  Advisors,
   Repo,
   Thanks,
 ] satisfies Page[];
 
 export const notes: (string | undefined)[] = [
-  `Chào thầy cô và các bạn. Em là Phan Minh Quân, đề tài là Spectral Clustering.
+  `Em chào cô và các bạn. Em là Phan Minh Quân, đề tài là Spectral Clustering.
 Các hạt trên màn hình sẽ đi theo suốt bài: chúng là các điểm dữ liệu thật.`,
   `Bài toán: có n điểm nhưng không biết trước điểm nào thuộc nhóm nào, phải tự chia thành k cụm.
 Bên phải lúc đầu chỉ là điểm trắng. [bấm] Màu hiện ra là 3 cụm cần tìm. Slide sau là ví dụ khó hơn: make_moons.`,
@@ -2768,7 +2864,7 @@ Cài đặt: giải bài toán trị riêng suy rộng bằng eigh(L, D).`,
   `Quay lại Moons: NJW cho ARI 1.00, so với 0.45 của K-means.`,
   `Phần thực nghiệm. Đầu tiên là dữ liệu: 8 bộ. (bấm qua từng bộ)
 Blobs, Varied có độ rộng cụm khác nhau, Aniso bị kéo dãn, Moons và Circles không lồi; Iris, Wine, Digits là dữ liệu thật, vẽ bằng PCA.`,
-  `Phương pháp: K-means của scikit-learn làm mốc, ba biến thể tự cài chung một hàm.
+  `Phương pháp: em cài đặt ba biến thể Spectral Clustering chung một hàm, còn K-means cài đặt qua scikit-learn làm mốc.
 Năm bước trong code khớp đúng năm bước của thuật toán; ba biến thể chỉ khác nhánh if.`,
   `Đánh giá bằng ARI: so nhãn dự đoán với nhãn thật theo từng cặp điểm.
 (bấm) K-means: bảng chéo lệch, ARI 0.45. (bấm) NJW: khớp hoàn toàn, ARI 1. (bấm) Đổi tên hai nhãn, ARI vẫn 1: ARI không quan tâm tên cụm.`,
@@ -2789,6 +2885,8 @@ Ngoài ra sigma cục bộ, và thử phân đoạn ảnh.`,
   `Nguồn chính là tutorial của Ulrike von Luxburg, 2007. Cả báo cáo đi theo mạch của bài này.`,
   `Còn đây là các bài gốc: Hagen–Kahng cho RatioCut, Shi–Malik cho Ncut, Ng–Jordan–Weiss cho NJW,
 Meilă–Shi cho góc nhìn bước ngẫu nhiên, Zelnik-Manor–Perona cho sigma cục bộ.`,
+  `Cuối cùng, cảm ơn hai cố vấn: Colody Caul, tức Claude Code, hỗ trợ cài đặt và làm slide; Jane Me Nile, tức Gemini, rà soát báo cáo ba vòng.
+Mọi sai sót còn lại là của em.`,
   `Toàn bộ báo cáo, code và slide nằm trên GitHub. Mọi người quét mã này để xem và tự chạy lại các thí nghiệm.`,
-  `Em cảm ơn thầy cô và các bạn đã lắng nghe. Em sẵn sàng nhận câu hỏi.`,
+  `Em cảm ơn cô và các bạn đã lắng nghe. Em sẵn sàng nhận câu hỏi.`,
 ];
