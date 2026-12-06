@@ -30,19 +30,19 @@ _, _, CENTERS = make_blobs(N, centers=3, random_state=170, return_centers=True)
 ANISO = np.array([[0.6, -0.6], [-0.4, 0.8]])        # phép biến đổi tuyến tính kéo dãn blobs
 
 
-def datasets(seed: int = SEED):
-    """Trả về dict tên -> (X, y, k).
+def datasets(seed: int = SEED, n: int = N):
+    """Trả về dict tên -> (X, y, k); n là số điểm của các bộ giả lập.
 
     Dữ liệu giả lập được sinh lại theo seed. Mọi bộ được chuẩn hoá về trung bình 0, phương sai 1,
     riêng Digits chỉ chia cho 16 để đưa giá trị điểm ảnh về [0, 1].
     """
-    X_blobs, y_blobs = make_blobs(N, centers=CENTERS, random_state=seed)
+    X_blobs, y_blobs = make_blobs(n, centers=CENTERS, random_state=seed)
     raw = {
         "Blobs": (X_blobs, y_blobs, 3),
-        "Varied": (*make_blobs(N, centers=CENTERS, cluster_std=[1.0, 2.5, 0.5], random_state=seed), 3),
+        "Varied": (*make_blobs(n, centers=CENTERS, cluster_std=[1.0, 2.5, 0.5], random_state=seed), 3),
         "Aniso": (X_blobs @ ANISO, y_blobs, 3),
-        "Moons": (*make_moons(N, noise=0.1, random_state=seed), 2),
-        "Circles": (*make_circles(N, noise=0.07, factor=0.5, random_state=seed), 2),
+        "Moons": (*make_moons(n, noise=0.1, random_state=seed), 2),
+        "Circles": (*make_circles(n, noise=0.07, factor=0.5, random_state=seed), 2),
         "Iris": (*load_iris(return_X_y=True), 3),
         "Wine": (*load_wine(return_X_y=True), 3),
     }

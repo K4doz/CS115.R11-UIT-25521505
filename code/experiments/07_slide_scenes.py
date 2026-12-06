@@ -1,10 +1,11 @@
 """Dữ liệu cho slide thuyết trình (slides/): toạ độ các "cảnh" của canvas hạt và số liệu cho biểu đồ.
 
-Mọi cảnh dùng chung 500 điểm Moons (seed 42), cùng thứ tự chỉ số, để JS chỉ việc nội suy giữa các cảnh:
+Mọi cảnh Moons dùng chung 500 điểm Moons của thực nghiệm (seed 42), cùng thứ tự chỉ số, để JS chỉ việc nội suy giữa các cảnh:
   moons : toạ độ gốc;   U : hàng của U (L_sym, Gaussian σ = 0.2);   T : U sau chuẩn hoá hàng (NJW).
 Mỗi cảnh được đưa về hình vuông [0, 1]^2 giữ tỉ lệ; "origin" là vị trí gốc toạ độ sau khi đưa về.
 Chạy:  python code/experiments/07_slide_scenes.py
-Ra:    slides/slides/spectral-clustering/assets/scenes.json
+Ra:    slides/slides/spectral-clustering{,-en}/assets/scenes.json 
+Các hình minh hoạ bộ dữ liệu (slide Dữ liệu, Blobs, Circles theo σ) vẽ SLIDE_N = 1000 điểm cho dày, dễ nhìn khi chiếu.
 """
 import csv
 import json
@@ -18,9 +19,11 @@ from sklearn.metrics import adjusted_rand_score
 from _common import RESULTS, ROOT, SEED, datasets
 from spectral import SpectralClustering, gaussian_affinity, knn_affinity, laplacian, spectral_embedding
 
-OUT = ROOT / "slides" / "slides" / "spectral-clustering" / "assets" / "scenes.json"
-data = datasets()
-X, y, k = data["Moons"]
+DECKS = [ROOT / "slides" / "slides" / d / "assets" for d in ("spectral-clustering", "spectral-clustering-en")]
+SLIDE_N = 1000
+data = datasets(n=SLIDE_N)   # điểm để vẽ
+exp = datasets()              # đúng dữ liệu thực nghiệm (n = 500): phổ và nhãn n trên slide lấy từ đây
+X, y, k = exp["Moons"]
 
 
 def fit_square(P, include_origin=False):
@@ -61,7 +64,7 @@ t_pts = t_pts[:-2]
 
 
 def spectrum(name, m=12):
-    Xd = data[name][0]
+    Xd = exp[name][0]
     return r3(eigvalsh(laplacian(knn_affinity(Xd, 10), "sym"))[:m])
 
 
@@ -93,7 +96,7 @@ def shape(Xd):
     return r3(fit_square(P)[0])
 
 
-ds = {name: {"xy": shape(Xd), "y": yd.tolist(), "k": kd, "n": len(Xd), "d": Xd.shape[1]}
+ds = {name: {"xy": shape(Xd), "y": yd.tolist(), "k": kd, "n": len(exp[name][0]), "d": Xd.shape[1]}
       for name, (Xd, yd, kd) in data.items()}
 
 with open(RESULTS / "compare.csv", encoding="utf-8") as f:
@@ -123,6 +126,8 @@ out = {
     "table": {f"{d}|{m}": round(float(summary[(d, m)]["ARI_mean"]), 3) for d, m in summary},
     "time": {f"{d}|{m}": float(summary[(d, m)]["time_s_min"]) for d, m in summary if d in ("Moons", "Digits")},
 }
-OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-print(f"ARI K-means = {out['ari']['km']}, NJW = {out['ari']['njw']}, {len(edges)} cạnh; đã lưu {OUT}")
+for d in DECKS:
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "scenes.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+print(f"n = {len(X)}, ARI K-means = {out['ari']['km']}, NJW = {out['ari']['njw']}, {len(edges)} cạnh, "
+      f"{100 * 2 * len(edges) / len(X) ** 2:.1f}% ô khác 0; circ ARI = {[r['ari'] for r in circ['runs']]}; đã lưu {DECKS}")

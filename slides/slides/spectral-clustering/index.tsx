@@ -8,7 +8,7 @@ import {
   useIsActivePage,
   useSlidePageNumber,
 } from '@open-slide/core';
-import { type CSSProperties, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './assets/fonts/fonts.css';
 import mathJson from './assets/math.json';
 import kmeansImg from './assets/kmeans_moons.png';
@@ -81,8 +81,22 @@ export const transition: SlideTransition = {
   duration: 650,
   // open-slide drops opacity from exit keyframes unless this is set
   throughBackground: true,
-  exit: { duration: 450, easing: EASE, keyframes: [{ opacity: 1 }, { opacity: 0 }] },
-  enter: { duration: 650, easing: EASE, keyframes: [{ opacity: 0 }, { opacity: 1 }] },
+  exit: {
+    duration: 450,
+    easing: EASE,
+    keyframes: [
+      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      { opacity: 0, transform: 'translate3d(0, -24px, 0)' },
+    ],
+  },
+  enter: {
+    duration: 650,
+    easing: EASE,
+    keyframes: [
+      { opacity: 0, transform: 'translate3d(0, 18px, 0)' },
+      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+    ],
+  },
 };
 
 const stagger = Array.from(
@@ -233,6 +247,8 @@ const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 * Math.PI 
 
 const FX = new Float32Array(NP);
 const FY = new Float32Array(NP);
+const VX = new Float32Array(NP);
+const VY = new Float32Array(NP);
 const FR = new Float32Array(NP);
 const FG = new Float32Array(NP);
 const FB = new Float32Array(NP);
@@ -255,7 +271,7 @@ for (let i = 0; i < NP; i++) {
   GY[i] = gauss();
   SPD[i] = r();
   PH[i] = r() * Math.PI * 2;
-  SZ[i] = i < NM ? 1.5 + r() * 1.2 : 0.8 + r() * 1.1;
+  SZ[i] = i < NM ? 2 + r() * 1.2 : 0.8 + r() * 1.1;
   AMB[i] = 0.03 + r() * 0.08;
   FX[i] = BX[i];
   FY[i] = BY[i];
@@ -333,7 +349,7 @@ const compile = (sp: Bg): Comp => {
   const b = sp.box ?? RIGHT;
   for (let i = 0; i < NM; i++) {
     let rgb: RGB = GREY;
-    let a = 0.06;
+    let a = 0.13;
     if (sp.scene === 'pts' && sp.pts) {
       const n = sp.pts.length;
       const j = i % n;
@@ -341,7 +357,7 @@ const compile = (sp: Bg): Comp => {
       pos[2 * i] = b.x + sp.pts[j][0] * b.w + GX[i] * jit;
       pos[2 * i + 1] = b.y + sp.pts[j][1] * b.h + GY[i] * jit;
       rgb = sp.lab ? PAL[sp.lab[j]] : NONE;
-      a = 0.4;
+      a = i < n ? 0.5 : 0.4; // the data point itself brighter than its jittered copies, so it reads on a projector
       if (sp.burst) {
         const rr = 20 + 170 * Math.abs(GX[i]);
         pos[2 * i] = sp.burst.x + Math.cos(PH[i]) * rr * 1.7;
@@ -415,14 +431,22 @@ const target = (sp: Bg, cp: Comp, i: number, t: number) => {
   _y = by + w * Math.cos(t * 1.1 + PH[i] * 1.7) + (sp.scene === 'pts' ? 2.5 * Math.sin(bx * 0.012 - t * 1.6) : 0);
 };
 
-const field = { owner: 0, prev: null as Bg | null, edge: 0, axes: 0 };
+const field = {
+  prev: null as Bg | null,
+  edge: 0,
+  axes: 0,
+  edgeSp: null as Bg | null,
+  axesSp: null as Bg | null,
+};
 
 const advance = (sp: Bg, t: number, dt: number) => {
+  const step = Math.min(0.05, Math.max(0, dt));
   const cp = compile(sp);
   const same = field.prev === sp;
   field.prev = sp;
-  const k = 1 - Math.exp(-dt * 2.4);
-  const kc = 1 - Math.exp(-dt * 2.2);
+  if (sp.edges) field.edgeSp = sp;
+  if (sp.axes || sp.frame) field.axesSp = sp;
+  const kc = 1 - Math.exp(-step * 2.6);
   for (let i = 0; i < NP; i++) {
     target(sp, cp, i, t);
     // a flowing target wrapped around the screen: carry the particle with it instead of flying across
@@ -432,16 +456,31 @@ const advance = (sp: Bg, t: number, dt: number) => {
     }
     TX[i] = _x;
     TY[i] = _y;
-    const kk = k * (0.6 + 0.8 * SPD[i]);
-    FX[i] += (_x - FX[i]) * kk;
-    FY[i] += (_y - FY[i]) * kk;
+    const dx = _x - FX[i];
+    const dy = _y - FY[i];
     const m = i < NM;
+    if (!same && m) {
+      // gentle tangential swirl impulse on scene change so particles curve organically like Flowbyte
+      const dist = Math.hypot(dx, dy);
+      if (dist > 4) {
+        const cap = Math.min(dist, 480) / dist;
+        const swirl = (SPD[i] - 0.5) * 1.1;
+        VX[i] += -dy * cap * swirl;
+        VY[i] += dx * cap * swirl;
+      }
+    }
+    const omega = (m ? 4.2 : 2.8) * (0.75 + 0.55 * SPD[i]);
+    const damp = 1.85 * omega;
+    VX[i] += (dx * omega * omega - VX[i] * damp) * step;
+    VY[i] += (dy * omega * omega - VY[i] * damp) * step;
+    FX[i] += VX[i] * step;
+    FY[i] += VY[i] * step;
     FR[i] += ((m ? cp.col[3 * i] : GREY[0]) - FR[i]) * kc;
     FG[i] += ((m ? cp.col[3 * i + 1] : GREY[1]) - FG[i]) * kc;
     FB[i] += ((m ? cp.col[3 * i + 2] : GREY[2]) - FB[i]) * kc;
     FA[i] += ((m ? cp.alpha[i] : AMB[i]) - FA[i]) * kc;
   }
-  const ke = 1 - Math.exp(-dt * 1.2);
+  const ke = 1 - Math.exp(-step * 2.2);
   field.edge += ((sp.edges ? 1 : 0) - field.edge) * ke;
   field.axes += ((sp.axes || sp.frame ? 1 : 0) - field.axes) * ke;
 };
@@ -451,30 +490,32 @@ const LIVE: Buf = { X: FX, Y: FY, R: FR, G: FG, B: FB, A: FA };
 
 // Axes, ring and k-NN edges. Under trails a line settles at ~2.6x its alpha, so overlays use m = 2.6.
 const drawLines = (ctx: CanvasRenderingContext2D, sp: Bg, f: Buf, edge: number, axes: number, m: number) => {
-  const b = sp.box ?? (sp.scene === 'cube' ? CUBE_BOX : sp.scene === 'matrix' ? MAT_BOX : RIGHT);
-  if (axes > 0.01) {
+  const axSp = sp.axes || sp.frame ? sp : field.axesSp;
+  if (axes > 0.01 && axSp) {
+    const b = axSp.box ?? (axSp.scene === 'cube' ? CUBE_BOX : axSp.scene === 'matrix' ? MAT_BOX : RIGHT);
     ctx.strokeStyle = `rgba(255,255,255,${0.085 * axes * m})`;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    if (sp.frame) ctx.rect(b.x, b.y, b.w, b.h);
-    if (sp.axes) {
-      const ox = b.x + sp.axes[0] * b.w;
-      const oy = b.y + sp.axes[1] * b.h;
+    if (axSp.frame) ctx.rect(b.x, b.y, b.w, b.h);
+    if (axSp.axes) {
+      const ox = b.x + axSp.axes[0] * b.w;
+      const oy = b.y + axSp.axes[1] * b.h;
       ctx.moveTo(b.x - 20, oy);
       ctx.lineTo(b.x + b.w + 20, oy);
       ctx.moveTo(ox, b.y - 20);
       ctx.lineTo(ox, b.y + b.h + 20);
     }
     ctx.stroke();
-    if (sp.axes && sp.ring) {
+    if (axSp.axes && axSp.ring) {
       ctx.setLineDash([8, 10]);
       ctx.beginPath();
-      ctx.arc(b.x + sp.axes[0] * b.w, b.y + sp.axes[1] * b.h, 0.5 * b.w, 0, Math.PI * 2);
+      ctx.arc(b.x + axSp.axes[0] * b.w, b.y + axSp.axes[1] * b.h, 0.5 * b.w, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
   }
-  if (edge > 0.01 && sp.edges && sp.pts?.length === S.n) {
+  const edSp = sp.edges ? sp : field.edgeSp;
+  if (edge > 0.01 && edSp?.edges && edSp.pts?.length === S.n) {
     ctx.strokeStyle = `rgba(150,172,220,${0.075 * edge * m})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -621,22 +662,115 @@ const drawStill = (ctx: CanvasRenderingContext2D, s: number, sp: Bg) => {
   render(ctx, s, 0, sp, SNAP, sp.edges ? 1 : 0, sp.axes || sp.frame ? 1 : 0, false);
 };
 
-// One live particle canvas shared by every page, mounted in the stage *under* the page wrappers:
-// slide transitions fade only the page content, so the field keeps morphing instead of freezing.
-let SHARED: { cv: HTMLCanvasElement; gl: GLField | null } | null = null;
-const shared = () => {
+// Persistent singleton particle engine shared by every page (both WebGL/2D particles and axes/edges overlay).
+// Mounted in the stage *under* the page wrappers so slide transitions only animate text/UI while particles flow continuously.
+type SharedEngine = {
+  cv: HTMLCanvasElement;
+  overlay: HTMLCanvasElement;
+  octx: CanvasRenderingContext2D | null;
+  gl: GLField | null;
+  c2d: CanvasRenderingContext2D | null;
+  hosts: HTMLElement[];
+  counts: Map<HTMLElement, number>;
+  bg: Bg | null;
+  raf: number;
+  last: number;
+  hadLines: boolean;
+};
+let SHARED: SharedEngine | null = null;
+
+const makeCanvas = (attr: 'particleField' | 'particleOverlay') => {
+  const cv = document.createElement('canvas');
+  cv.dataset[attr] = '';
+  cv.width = 1920;
+  cv.height = 1080;
+  Object.assign(cv.style, {
+    position: 'absolute',
+    inset: '0',
+    width: '100%',
+    height: '100%',
+    pointerEvents: 'none',
+  });
+  return cv;
+};
+
+const shared = (): SharedEngine => {
   if (!SHARED) {
-    // a hot reload re-runs this module: drop the previous canvas
-    for (const old of document.querySelectorAll('canvas[data-particle-field]')) old.remove();
-    const cv = document.createElement('canvas');
-    cv.dataset.particleField = '';
-    cv.width = 1920;
-    cv.height = 1080;
-    Object.assign(cv.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
+    // a hot reload re-runs this module: drop previous canvases
+    for (const old of document.querySelectorAll('canvas[data-particle-field], canvas[data-particle-overlay]')) {
+      old.remove();
+    }
+    const cv = makeCanvas('particleField');
+    const overlay = makeCanvas('particleOverlay');
     const g = makeGL(cv);
-    SHARED = { cv, gl: g === 'lost' ? null : g };
+    const gl = g === 'lost' ? null : g;
+    const c2d = gl ? null : cv.getContext('2d');
+    if (c2d) {
+      c2d.fillStyle = '#07080c';
+      c2d.fillRect(0, 0, 1920, 1080);
+    }
+    const eng: SharedEngine = {
+      cv,
+      overlay,
+      octx: overlay.getContext('2d'),
+      gl,
+      c2d,
+      hosts: [],
+      counts: new Map(),
+      bg: null,
+      raf: 0,
+      last: performance.now(),
+      hadLines: true,
+    };
+    cv.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      eng.gl = null;
+      const fallback = makeCanvas('particleField');
+      if (eng.cv.parentElement) eng.cv.parentElement.replaceChild(fallback, eng.cv);
+      eng.cv = fallback;
+      eng.c2d = fallback.getContext('2d');
+    });
+    SHARED = eng;
   }
   return SHARED;
+};
+
+const mountToActiveHost = (sh: SharedEngine) => {
+  // Prune any detached hosts (e.g. Player unmounted on Esc)
+  sh.hosts = sh.hosts.filter((h) => h.isConnected && (sh.counts.get(h) ?? 0) > 0);
+  const host = sh.hosts[sh.hosts.length - 1];
+  if (!host) return false;
+  if (host.firstChild !== sh.cv) host.insertBefore(sh.cv, host.firstChild);
+  if (sh.cv.nextSibling !== sh.overlay) host.insertBefore(sh.overlay, sh.cv.nextSibling);
+  return true;
+};
+
+const ensureLoop = (sh: SharedEngine) => {
+  if (sh.raf) return;
+  sh.last = performance.now();
+  const tick = (now: number) => {
+    if (!mountToActiveHost(sh) || !sh.bg) {
+      sh.raf = 0;
+      return;
+    }
+    const dt = Math.min(0.2, Math.max(0, (now - sh.last) / 1000));
+    sh.last = now;
+    const sp = sh.bg;
+    advance(sp, now / 1000, dt);
+    if (sh.gl) {
+      sh.gl.draw(LIVE, now / 1000);
+      const want = field.edge > 0.01 || field.axes > 0.01;
+      if (sh.octx && (want || sh.hadLines)) {
+        sh.octx.clearRect(0, 0, 1920, 1080);
+        if (want) drawLines(sh.octx, sp, LIVE, field.edge, field.axes, 2.6);
+      }
+      sh.hadLines = want;
+    } else if (sh.c2d) {
+      render(sh.c2d, 1, now / 1000, sp, LIVE, field.edge, field.axes, true);
+    }
+    sh.raf = requestAnimationFrame(tick);
+  };
+  sh.raf = requestAnimationFrame(tick);
 };
 
 const FieldCanvas = ({ bg, active }: { bg: Bg; active: boolean }) => {
@@ -644,13 +778,21 @@ const FieldCanvas = ({ bg, active }: { bg: Bg; active: boolean }) => {
   const bgRef = useRef(bg);
   bgRef.current = bg;
   const wasLive = useRef(false);
-  useEffect(() => {
+
+  // Sync scene target immediately on step/slide change without restarting RAF
+  useLayoutEffect(() => {
+    if (active && SHARED) SHARED.bg = bg;
+  }, [active, bg]);
+
+  useLayoutEffect(() => {
     const cv = ref.current;
     if (!cv) return;
+    const root = cv.parentElement as HTMLElement;
+    const stage = root.parentElement?.parentElement;
     if (!active) {
       if (wasLive.current) return;
-      // the outgoing page is remounted next to the live shared canvas: no still on top of it
-      if (SHARED && SHARED.cv.parentElement === cv.parentElement?.parentElement?.parentElement) return;
+      // outgoing page remounted inside the live stage: do not paint a static still over the live canvas
+      if (SHARED && stage && (SHARED.cv.parentElement === stage || SHARED.hosts.includes(stage))) return;
       cv.width = 768;
       cv.height = 432;
       const ctx = cv.getContext('2d');
@@ -658,48 +800,26 @@ const FieldCanvas = ({ bg, active }: { bg: Bg; active: boolean }) => {
       return;
     }
     wasLive.current = true;
-    cv.width = 1920;
-    cv.height = 1080;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
+    const host = stage && stage.offsetWidth === 1920 && stage.offsetHeight === 1080 ? stage : root;
     const sh = shared();
-    const gl = sh.gl;
-    if (gl) {
-      // stage = parent of the page wrappers
-      const root = cv.parentElement as HTMLElement;
-      const stage = root.parentElement?.parentElement;
-      const host = stage && stage.offsetWidth === 1920 && stage.offsetHeight === 1080 ? stage : root;
-      if (host.firstChild !== sh.cv) host.insertBefore(sh.cv, host.firstChild);
-    } else {
-      ctx.fillStyle = '#07080c';
-      ctx.fillRect(0, 0, cv.width, cv.height);
-    }
-    const id = ++field.owner;
-    let raf = 0;
-    let last = performance.now();
-    let lines = true;
-    const frame = (now: number) => {
-      if (field.owner !== id) return;
-      const dt = Math.min(0.2, Math.max(0, (now - last) / 1000));
-      last = now;
-      const sp = bgRef.current;
-      advance(sp, now / 1000, dt);
-      if (!gl) {
-        render(ctx, 1, now / 1000, sp, LIVE, field.edge, field.axes, true);
+    sh.bg = bgRef.current;
+    const prevCount = sh.counts.get(host) ?? 0;
+    sh.counts.set(host, prevCount + 1);
+    if (!sh.hosts.includes(host)) sh.hosts.push(host);
+    mountToActiveHost(sh);
+    ensureLoop(sh);
+    return () => {
+      const nextCount = (sh.counts.get(host) ?? 1) - 1;
+      if (nextCount <= 0) {
+        sh.counts.delete(host);
+        sh.hosts = sh.hosts.filter((h) => h !== host);
+        mountToActiveHost(sh);
       } else {
-        gl.draw(LIVE, now / 1000);
-        const want = field.edge > 0.01 || field.axes > 0.01;
-        if (want || lines) {
-          ctx.clearRect(0, 0, 1920, 1080);
-          drawLines(ctx, sp, LIVE, field.edge, field.axes, 2.6);
-        }
-        lines = want;
+        sh.counts.set(host, nextCount);
       }
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
   }, [active]);
+
   return (
     <canvas
       ref={ref}
@@ -2435,8 +2555,20 @@ const Limits: Page = () => {
       </Left>
       <div style={{ position: 'absolute', left: RIGHT.x, top: RIGHT.y - 30, width: RIGHT.w, textAlign: 'center' }}>
         <div
+          aria-hidden
+          className="fi"
+          style={{
+            position: 'absolute',
+            inset: '-36px 20px -48px',
+            background: 'radial-gradient(ellipse at center, rgba(7,8,12,0.9) 0%, rgba(7,8,12,0.86) 52%, rgba(7,8,12,0.45) 76%, rgba(7,8,12,0) 100%)',
+            pointerEvents: 'none',
+            ...delay(0.75),
+          }}
+        />
+        <div
           className="rv"
           style={{
+            position: 'relative',
             fontFamily: NUM,
             fontSize: 64,
             color: good ? c.blue : c.red,
@@ -2446,7 +2578,9 @@ const Limits: Page = () => {
         >
           σ = {run.sigma} · ARI <Count key={n} to={run.ari} digits={2} wait={n ? 0.3 : 1} dur={1.2} />
         </div>
-        <Note>Circles · NJW · đồ thị Gaussian · cùng dữ liệu, chỉ đổi σ</Note>
+        <Note className="rv" style={{ position: 'relative', ...delay(0.95) }}>
+          Circles · NJW · đồ thị Gaussian · cùng dữ liệu, chỉ đổi σ
+        </Note>
       </div>
     </Shell>
   );
