@@ -132,6 +132,26 @@ body {
   white-space: nowrap;
 }
 
+/* set by fitTopBar() when the bar is too crowded at large HUD scales */
+.top-spine.spine-tight .brand {
+  display: none;
+}
+
+.top-spine.spine-wrap {
+  flex-wrap: wrap;
+  row-gap: 14px;
+}
+
+.top-spine.spine-wrap .top-links {
+  margin-left: auto;
+}
+
+.top-spine.spine-wrap .timeline-nav {
+  order: 3;
+  width: 100%;
+  justify-content: space-between;
+}
+
 .brand-dot {
   color: var(--accent);
   text-shadow: 0 0 12px rgba(126, 166, 255, 0.85);
@@ -695,7 +715,7 @@ input[type="range"]::-moz-range-thumb {
   right: calc(48px * var(--s));
   bottom: calc(22px * var(--s));
   z-index: 15;
-  width: calc(264px * var(--s));
+  width: min(calc(264px * var(--s)), 34%);
 }
 
 .spec-head {

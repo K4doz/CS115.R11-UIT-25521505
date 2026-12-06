@@ -19,7 +19,8 @@ const K_MIN = 1;
 const K_MAX = 20;
 const BRUSH_R_MIN = 0.02;
 const BRUSH_R_MAX = 0.3;
-const SCALE_STORAGE_KEY = 'cs115_spectral_hud_scale';
+// v2: the default moved to 140%, so a scale saved under the old default must not override it
+const SCALE_STORAGE_KEY = 'cs115_spectral_hud_scale_v2';
 
 const clampK = (v) => Math.max(K_MIN, Math.min(K_MAX, Math.round(v)));
 const clampBrushR = (v) => Math.round(Math.max(BRUSH_R_MIN, Math.min(BRUSH_R_MAX, v)) * 100) / 100;
@@ -634,6 +635,43 @@ function syncUI() {
   }
 
   renderSpectrum();
+  fitTopBar();
+}
+
+// Top bar at large HUD scales: first drop the brand, then give the timeline its own row.
+const topSpineEl = document.querySelector('.top-spine');
+const brandEl = document.querySelector('.brand');
+const topLinksEl = document.querySelector('.top-links');
+const editorialColEl = document.querySelector('.editorial-col');
+const spectrumBlockEl = document.querySelector('.spectrum-block');
+let topBarKey = '';
+function fitTopBar() {
+  const key = `${state.lang}|${state.profile.effectiveScale}|${appEl.clientWidth}|${state.profile.layoutMode}`;
+  if (key === topBarKey) return;
+  topBarKey = key;
+  topSpineEl.classList.remove('spine-tight', 'spine-wrap');
+  const gap = 12;
+  const crowded = (a, b) => {
+    const ra = a.getBoundingClientRect();
+    const rb = b.getBoundingClientRect();
+    const sameRow = ra.width > 0 && rb.width > 0 && ra.top < rb.bottom && rb.top < ra.bottom;
+    return sameRow && ra.right + gap > rb.left;
+  };
+  // nowrap items overflow instead of overlapping, which pushes the scale buttons off the right edge
+  const overflowing = () => topLinksEl.getBoundingClientRect().right > appEl.getBoundingClientRect().right - 8;
+  const tooTight = () => crowded(brandEl, stepperEl) || crowded(stepperEl, topLinksEl) || overflowing();
+  if (tooTight()) topSpineEl.classList.add('spine-tight');
+  if (tooTight()) topSpineEl.classList.add('spine-wrap');
+
+  // Blocks hanging from the top must start below the (unscaled, possibly two-row) bar.
+  const topAnchored = state.profile.layoutMode === 'stacked' ? [spectrumBlockEl] : [editorialColEl];
+  editorialColEl.style.top = '';
+  spectrumBlockEl.style.top = '';
+  const appTop = appEl.getBoundingClientRect().top;
+  const clearY = topSpineEl.getBoundingClientRect().bottom - appTop + 14;
+  for (const el of topAnchored) {
+    if (el.getBoundingClientRect().top - appTop < clearY) el.style.top = `${Math.round(clearY)}px`;
+  }
 }
 
 function pushSceneToRenderer() {

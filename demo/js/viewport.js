@@ -3,10 +3,11 @@
  * device adaptation (Desktop, Tablet, Phone), HUD scale clamping, and particle stage geometry.
  */
 
-export const HUD_SCALE_MIN = 0.7;
-export const HUD_SCALE_MAX = 1.4;
+export const HUD_SCALE_MIN = 0.5;
+export const HUD_SCALE_MAX = 2.5;
 export const HUD_SCALE_STEP = 0.1;
-export const HUD_SCALE_DEFAULT = 1.0;
+// 140% of the original HUD reads better on a projector; the readout shows it as 140%
+export const HUD_SCALE_DEFAULT = 1.4;
 
 export const ASPECT_RATIOS = Object.freeze({
   '21:9': 21 / 9,
@@ -157,7 +158,7 @@ export function resolveViewportProfile(windowW, windowH, settings = {}) {
   }
 
   const autoScale = computeAutoScale(device, ratioKey, orientation, frameH);
-  const effectiveScale = Math.round(Math.max(0.58, Math.min(1.55, autoScale * userScale)) * 1000) / 1000;
+  const effectiveScale = Math.round(Math.max(0.4, Math.min(2.7, autoScale * userScale)) * 1000) / 1000;
 
   return Object.freeze({
     device,

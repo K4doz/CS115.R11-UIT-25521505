@@ -11,7 +11,7 @@ export const I18N = {
     stages: [
       {
         num: '01',
-        short: 'X',
+        short: 'Dữ liệu',
         kicker: '01 · KHÔNG GIAN ĐẦU VÀO',
         headPrefix: 'Dữ liệu ',
         headEm: 'phi tuyến',
@@ -20,7 +20,7 @@ export const I18N = {
       },
       {
         num: '02',
-        short: 'W',
+        short: 'Đồ thị',
         kicker: '02 · ĐỒ THỊ TƯƠNG ĐỒNG',
         headPrefix: 'Kết nối ',
         headEm: 'láng giềng cục bộ',
@@ -30,7 +30,7 @@ export const I18N = {
       },
       {
         num: '03',
-        short: 'U',
+        short: 'Nhúng phổ',
         kicker: '03 · NHÚNG PHỔ LAPLACIAN',
         headPrefix: 'Không gian ',
         headEm: 'vector riêng U',
@@ -39,7 +39,7 @@ export const I18N = {
       },
       {
         num: '04',
-        short: 'T',
+        short: 'Chuẩn hoá',
         kicker: '04 · CHUẨN HOÁ HÀNG (NJW)',
         headPrefix: 'Co cụm trên ',
         headEm: 'mặt cầu đơn vị',
@@ -49,7 +49,7 @@ export const I18N = {
       },
       {
         num: '05',
-        short: 'Cụm',
+        short: 'Phân cụm',
         kicker: '05 · PHÂN CỤM & ĐỐI CHIẾU',
         headPrefix: 'Spectral ',
         headEm: 'so với K-means',
@@ -116,7 +116,7 @@ export const I18N = {
     optPhone: 'Phone',
     optLandscape: 'Ngang',
     optPortrait: 'Dọc',
-    resetScale: '100%',
+    resetScale: 'Mặc định',
   },
   en: {
     brand: 'SPECTRAL CLUSTERING · CS115',
@@ -126,7 +126,7 @@ export const I18N = {
     stages: [
       {
         num: '01',
-        short: 'X',
+        short: 'Data',
         kicker: '01 · INPUT SPACE',
         headPrefix: 'Non-convex ',
         headEm: 'data cloud',
@@ -135,7 +135,7 @@ export const I18N = {
       },
       {
         num: '02',
-        short: 'W',
+        short: 'Graph',
         kicker: '02 · AFFINITY GRAPH',
         headPrefix: 'Local ',
         headEm: 'similarity web',
@@ -145,7 +145,7 @@ export const I18N = {
       },
       {
         num: '03',
-        short: 'U',
+        short: 'Embedding',
         kicker: '03 · SPECTRAL EMBEDDING',
         headPrefix: 'Eigenvector ',
         headEm: 'space U',
@@ -154,7 +154,7 @@ export const I18N = {
       },
       {
         num: '04',
-        short: 'T',
+        short: 'Normalize',
         kicker: '04 · ROW NORMALIZATION (NJW)',
         headPrefix: 'Projected onto ',
         headEm: 'unit sphere',
@@ -231,6 +231,6 @@ export const I18N = {
     optPhone: 'Phone',
     optLandscape: 'Landscape',
     optPortrait: 'Portrait',
-    resetScale: '100%',
+    resetScale: 'Default',
   },
 };
