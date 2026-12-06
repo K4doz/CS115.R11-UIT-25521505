@@ -4,6 +4,10 @@
 
 <h1 align="center">CS115.R11 - Toán cho Khoa học Máy tính</h1>
 
+<p align="center">
+  <b>Tiếng Việt</b> | <a href="README.en.md">English</a>
+</p>
+
 ## Thông tin môn học
 
 - **Tên môn học**: Toán cho Khoa học Máy tính - Mathematics for Computer Science
