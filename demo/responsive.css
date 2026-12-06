@@ -40,8 +40,61 @@
 
 .scale-readout {
   color: var(--soft);
-  min-width: calc(36px * var(--s));
+  min-width: calc(48px * var(--s));
   text-align: center;
+}
+
+.scale-inline {
+  position: relative;
+}
+
+.scale-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  min-width: 120px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(9, 11, 18, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 8px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72);
+}
+
+.scale-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--soft);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.scale-item:hover {
+  background: rgba(143, 176, 255, 0.12);
+  color: var(--text);
+}
+
+.scale-item.active {
+  color: var(--accent);
+  text-shadow: 0 0 10px rgba(143, 176, 255, 0.6);
+}
+
+.scale-tag {
+  color: var(--dim);
+  font-size: 10px;
 }
 
 .display-trigger {
@@ -238,7 +291,14 @@
 
 .stage[data-layout="stacked"][data-device="phone"] .top-links {
   width: 100%;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* the row is wider than a phone: drop the separators and let it wrap instead of overflowing left */
+.stage[data-layout="stacked"][data-device="phone"] .top-links > .dim {
+  display: none;
 }
 
 .stage[data-layout="stacked"] .timeline-nav {
@@ -314,4 +374,10 @@
 .stage[data-layout="stacked"] .display-popover {
   top: calc(48px * var(--s));
   right: max(14px, env(safe-area-inset-right));
+}
+
+/* on phones the scale controls sit at the left edge: open the menu rightwards */
+.stage[data-layout="stacked"] .scale-menu {
+  left: 0;
+  transform: none;
 }

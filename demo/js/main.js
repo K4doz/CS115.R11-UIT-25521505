@@ -454,7 +454,8 @@ function syncDisplayControls(dict) {
   const { profile, hudScale, deviceMode, ratioMode, orientationMode, displayOpen } = state;
   const pct = `${Math.round(hudScale * 100)}%`;
 
-  scaleResetBtn.textContent = pct;
+  scaleResetBtn.textContent = `${pct} ▾`;
+  renderScaleMenu(dict);
   hudScaleVal.textContent = pct;
   hudScaleSlider.value = String(Math.round(hudScale * 100));
 
@@ -699,7 +700,47 @@ function refreshAll() {
 // HUD Scale & Display Profile event bindings
 scaleDownBtn.addEventListener('click', () => setHudScale(state.hudScale - HUD_SCALE_STEP));
 scaleUpBtn.addEventListener('click', () => setHudScale(state.hudScale + HUD_SCALE_STEP));
-scaleResetBtn.addEventListener('click', () => setHudScale(HUD_SCALE_DEFAULT));
+// HUD scale drop-down on the readout
+const scaleMenuEl = document.getElementById('scaleMenu');
+const SCALE_PRESETS = [0.5, 0.75, 1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5];
+let scaleMenuOpen = false;
+
+function setScaleMenu(open) {
+  scaleMenuOpen = open;
+  scaleMenuEl.classList.toggle('hidden', !open);
+  scaleResetBtn.setAttribute('aria-expanded', String(open));
+}
+
+function renderScaleMenu(dict) {
+  scaleMenuEl.replaceChildren(
+    ...SCALE_PRESETS.map((v) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.role = 'menuitemradio';
+      item.className = 'scale-item mono';
+      const on = Math.abs(v - state.hudScale) < 0.001;
+      item.setAttribute('aria-checked', String(on));
+      item.classList.toggle('active', on);
+      item.textContent = `${Math.round(v * 100)}%`;
+      if (v === HUD_SCALE_DEFAULT) {
+        const tag = document.createElement('span');
+        tag.className = 'scale-tag';
+        tag.textContent = dict.resetScale;
+        item.append(tag);
+      }
+      item.addEventListener('click', () => {
+        setScaleMenu(false);
+        setHudScale(v);
+      });
+      return item;
+    }),
+  );
+}
+
+scaleResetBtn.addEventListener('click', () => setScaleMenu(!scaleMenuOpen));
+document.addEventListener('pointerdown', (e) => {
+  if (scaleMenuOpen && !scaleMenuEl.contains(e.target) && !scaleResetBtn.contains(e.target)) setScaleMenu(false);
+});
 popScaleReset.addEventListener('click', () => setHudScale(HUD_SCALE_DEFAULT));
 hudScaleSlider.addEventListener('input', () => setHudScale(Number(hudScaleSlider.value) / 100));
 
@@ -1057,6 +1098,8 @@ window.addEventListener('keydown', (e) => {
     setBrushRadius(state.brushRadius - 0.01);
   } else if (e.key === ']') {
     setBrushRadius(state.brushRadius + 0.01);
+  } else if (e.key === 'Escape' && scaleMenuOpen) {
+    setScaleMenu(false);
   } else if (e.key === 'Escape' && state.displayOpen) {
     updateState({ displayOpen: false });
     syncUI();

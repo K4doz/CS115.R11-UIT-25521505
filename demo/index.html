@@ -59,8 +59,9 @@
         <div class="top-links mono">
           <div class="scale-inline" role="group" aria-label="HUD Scale">
             <button id="scaleDownBtn" class="scale-btn" type="button" aria-label="Decrease HUD scale">−</button>
-            <button id="scaleResetBtn" class="scale-btn scale-readout" type="button" title="Reset HUD scale">140%</button>
+            <button id="scaleResetBtn" class="scale-btn scale-readout" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="scaleMenu">140% ▾</button>
             <button id="scaleUpBtn" class="scale-btn" type="button" aria-label="Increase HUD scale">+</button>
+            <div id="scaleMenu" class="scale-menu hidden" role="menu" aria-label="HUD Scale"></div>
           </div>
           <span class="dim">·</span>
           <button id="displayBtn" class="text-action display-trigger" type="button" aria-expanded="false" aria-controls="displayPopover">AUTO · 16:9</button>
