@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Spectral Clustering · CS115 Interactive Particle Field</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./responsive.css" />
+</head>
+<body>
+  <div id="viewportShell" class="viewport-shell">
+    <main id="app" class="stage" data-layout="split-standard" data-ratio="16:9" data-device="desktop" data-orientation="landscape">
+      <!-- Dual Canvas: WebGL Additive Particles (bottom) + Crisp 2D Overlay (top) -->
+      <canvas id="stageCanvas" class="field-canvas" aria-label="Spectral Clustering WebGL Particle Field"></canvas>
+      <canvas id="overlayCanvas" class="overlay-canvas" aria-hidden="true"></canvas>
+
+      <!-- Subtle readability scrim (no box, blends smoothly into #07080c) -->
+      <div class="left-scrim hud-layer" aria-hidden="true"></div>
+
+      <!-- Top Architectural Spine -->
+      <header class="top-spine hud-layer">
+        <div class="brand mono">
+          <span class="brand-dot" aria-hidden="true">●</span>
+          <span id="brandText">SPECTRAL CLUSTERING · CS115</span>
+        </div>
+
+        <nav id="stepper" class="timeline-nav" aria-label="Morphing stages">
+          <div class="timeline-track" aria-hidden="true">
+            <div id="timelineProgress" class="timeline-progress"></div>
+          </div>
+          <button class="tl-node active" data-stage="0" type="button">
+            <span class="tl-dot"></span>
+            <span class="tl-label mono">01 X</span>
+          </button>
+          <button class="tl-node" data-stage="1" type="button">
+            <span class="tl-dot"></span>
+            <span class="tl-label mono">02 W</span>
+          </button>
+          <button class="tl-node" data-stage="2" type="button">
+            <span class="tl-dot"></span>
+            <span class="tl-label mono">03 U</span>
+          </button>
+          <button class="tl-node" data-stage="3" type="button">
+            <span class="tl-dot"></span>
+            <span class="tl-label mono">04 T</span>
+          </button>
+          <button class="tl-node" data-stage="4" type="button">
+            <span class="tl-dot"></span>
+            <span class="tl-label mono">05 Cụm</span>
+          </button>
+        </nav>
+
+        <div class="top-links mono">
+          <div class="scale-inline" role="group" aria-label="HUD Scale">
+            <button id="scaleDownBtn" class="scale-btn" type="button" aria-label="Decrease HUD scale">−</button>
+            <button id="scaleResetBtn" class="scale-btn scale-readout" type="button" title="Reset HUD scale">100%</button>
+            <button id="scaleUpBtn" class="scale-btn" type="button" aria-label="Increase HUD scale">+</button>
+          </div>
+          <span class="dim">·</span>
+          <button id="displayBtn" class="text-action display-trigger" type="button" aria-expanded="false" aria-controls="displayPopover">AUTO · 16:9</button>
+          <span class="dim">·</span>
+          <button id="langToggle" class="text-action" type="button" aria-label="Toggle language">
+            <span data-lang="vi" class="active">VI</span>
+            <span class="dim">/</span>
+            <span data-lang="en">EN</span>
+          </button>
+          <span class="dim">·</span>
+          <button id="hudToggle" class="text-action" type="button">Ẩn UI [H]</button>
+        </div>
+      </header>
+
+      <!-- Display Profile & HUD Scale Popover -->
+      <section id="displayPopover" class="display-popover hud-layer hidden" aria-label="Display and HUD Scale">
+        <div class="pop-head mono">
+          <span id="lblDisplayTitle">Hiển thị &amp; Tỉ lệ HUD</span>
+          <button id="displayCloseBtn" class="text-action" type="button" aria-label="Close">×</button>
+        </div>
+
+        <div class="pop-group">
+          <div class="pop-label mono">
+            <label id="lblHudScale" for="hudScaleSlider">HUD Scale</label>
+            <div class="k-right">
+              <span id="hudScaleVal">100%</span>
+              <button id="popScaleReset" class="auto-link" type="button">100%</button>
+            </div>
+          </div>
+          <input id="hudScaleSlider" type="range" min="70" max="140" step="5" value="100" />
+        </div>
+
+        <div class="pop-group">
+          <div class="pop-label mono"><span id="lblRatio">Tỉ lệ khung hình</span></div>
+          <div class="pop-pills" role="group" aria-label="Aspect ratio">
+            <button class="t-tab active" data-ratio-opt="auto" type="button">Auto</button>
+            <button class="t-tab" data-ratio-opt="21:9" type="button">21:9</button>
+            <button class="t-tab" data-ratio-opt="19.5:9" type="button">19.5:9</button>
+            <button class="t-tab" data-ratio-opt="16:9" type="button">16:9</button>
+            <button class="t-tab" data-ratio-opt="4:3" type="button">4:3</button>
+          </div>
+        </div>
+
+        <div class="pop-group">
+          <div class="pop-label mono"><span id="lblDevice">Thiết bị</span></div>
+          <div class="pop-pills" role="group" aria-label="Device class">
+            <button class="t-tab active" data-device-opt="auto" type="button">Auto</button>
+            <button class="t-tab" data-device-opt="desktop" type="button">Desktop</button>
+            <button class="t-tab" data-device-opt="tablet" type="button">Tablet</button>
+            <button class="t-tab" data-device-opt="phone" type="button">Phone</button>
+          </div>
+        </div>
+
+        <div class="pop-group">
+          <div class="pop-label mono"><span id="lblOrient">Hướng</span></div>
+          <div class="pop-pills" role="group" aria-label="Orientation">
+            <button class="t-tab active" data-orient-opt="auto" type="button">Auto</button>
+            <button class="t-tab" data-orient-opt="landscape" type="button">Ngang</button>
+            <button class="t-tab" data-orient-opt="portrait" type="button">Dọc</button>
+          </div>
+        </div>
+
+        <div id="displayMeta" class="pop-meta mono">1440×900 · 16:9 Desktop · 100%</div>
+      </section>
+
+      <!-- Restore UI button when hidden -->
+      <button id="hudRestore" class="hud-restore mono hidden" type="button">Hiện UI [H]</button>
+
+      <!-- Left Editorial Column (borderless, floating directly on the void) -->
+      <section class="editorial-col hud-layer" aria-label="Story and Parameters">
+        <div class="kicker mono">
+          <span class="kicker-rule" aria-hidden="true"></span>
+          <span id="stageKicker">01 · KHÔNG GIAN ĐẦU VÀO</span>
+        </div>
+
+        <h1 class="headline">
+          <span id="headPrefix">Dữ liệu </span><em id="headEm" class="glow-em">phi tuyến</em>
+        </h1>
+
+        <div id="stageFormula" class="formula-line mono">X ∈ ℝⁿˣ²</div>
+        <p id="stageDesc" class="stage-desc"></p>
+        <div id="statusBanner" class="status-note mono hidden" role="status" aria-live="polite"></div>
+
+        <!-- Hero ARI Numeral Block -->
+        <div class="hero-metric">
+          <div class="ari-display">
+            <span id="ariPrimary" class="big-num">1.00</span>
+            <div class="ari-meta">
+              <span id="lblAriMain" class="mono meta-cap">ARI · SPECTRAL</span>
+              <span id="ariSecondaryLine" class="mono meta-sub">vs K-means 0.34 · 14 ms</span>
+            </div>
+          </div>
+          <div class="underline-tabs" role="group" aria-label="Color mode">
+            <button class="u-tab active" data-color="spectral" type="button">Spectral</button>
+            <button class="u-tab" data-color="kmeans" type="button">K-means</button>
+            <button class="u-tab" data-color="truth" type="button">Nhãn thật</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Hairline Parameter Rows -->
+        <div id="controlsBlock" class="controls-block">
+          <button id="railCollapse" class="collapse-head mono" type="button" aria-expanded="true">
+            <span id="lblControls">Tham số &amp; Dữ liệu</span>
+            <span id="collapseGlyph">−</span>
+          </button>
+
+          <div id="railBody" class="hairline-list">
+            <!-- Row 01: Dataset & Brush -->
+            <div class="h-row">
+              <div class="row-top">
+                <span class="row-idx mono">01</span>
+                <div id="presetGrid" class="inline-tabs">
+                  <button class="t-tab active" data-preset="moons" type="button">Moons</button>
+                  <button class="t-tab" data-preset="circles" type="button">Circles</button>
+                  <button class="t-tab" data-preset="blobs" type="button">Blobs</button>
+                  <button class="t-tab" data-preset="aniso" type="button">Aniso</button>
+                  <button class="t-tab" data-preset="spirals" type="button">Spirals</button>
+                  <button class="t-tab" data-preset="custom" type="button">Tự vẽ</button>
+                </div>
+              </div>
+
+              <div class="row-actions mono">
+                <button id="toolObserve" class="mini-tab active" data-tool="observe" type="button">Xoay / Xem</button>
+                <button id="toolPaint" class="mini-tab" data-tool="paint" type="button">+ Vẽ hạt</button>
+                <span class="spacer"></span>
+                <button id="resetBtn" class="mini-tab muted-act" type="button">Đặt lại</button>
+              </div>
+
+              <div class="slider-pair">
+                <div class="slim-slider">
+                  <div class="sl-head">
+                    <label id="lblNoise" for="noiseSlider">Nhiễu</label>
+                    <span id="noiseVal" class="mono">0.06</span>
+                  </div>
+                  <input id="noiseSlider" type="range" min="0" max="0.14" step="0.01" value="0.06" />
+                </div>
+                <div class="slim-slider">
+                  <div class="sl-head">
+                    <label id="lblSamples" for="samplesSlider">Điểm n</label>
+                    <span id="samplesVal" class="mono">180</span>
+                  </div>
+                  <input id="samplesSlider" type="range" min="120" max="260" step="10" value="180" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 02: Operator, Affinity & K -->
+            <div class="h-row">
+              <div class="row-top">
+                <span class="row-idx mono">02</span>
+                <div class="inline-tabs">
+                  <button class="t-tab active" data-variant="njw" type="button">NJW</button>
+                  <button class="t-tab" data-variant="shi_malik" type="button">Shi–Malik</button>
+                  <button class="t-tab" data-variant="unnormalized" type="button">Unnorm</button>
+                </div>
+                <span class="dim mono">·</span>
+                <div class="inline-tabs">
+                  <button class="t-tab active" data-affinity="rbf" type="button">RBF σ</button>
+                  <button class="t-tab" data-affinity="knn" type="button">k-NN</button>
+                </div>
+              </div>
+
+              <div id="sigmaRow" class="slim-slider">
+                <div class="sl-head">
+                  <label for="sigmaSlider" class="mono">σ (Gaussian)</label>
+                  <span id="sigmaVal" class="mono">0.14</span>
+                </div>
+                <input id="sigmaSlider" type="range" min="0.03" max="0.60" step="0.01" value="0.14" />
+              </div>
+
+              <div id="knnRow" class="slim-slider hidden">
+                <div class="sl-head">
+                  <label for="knnSlider" class="mono">k (Neighbors)</label>
+                  <span id="knnVal" class="mono">10</span>
+                </div>
+                <input id="knnSlider" type="range" min="3" max="30" step="1" value="10" />
+              </div>
+
+              <div class="slim-slider">
+                <div class="sl-head">
+                  <label id="lblClustersK" for="kSlider">Số cụm K</label>
+                  <div class="k-right mono">
+                    <span id="kVal">2</span>
+                    <button id="autoKBtn" class="auto-link" type="button">Auto k̂ = 2</button>
+                  </div>
+                </div>
+                <input id="kSlider" type="range" min="2" max="6" step="1" value="2" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom-Left Subtle Shortcut Footer -->
+      <div id="footerLeft" class="footer-note mono hud-layer"></div>
+
+      <!-- Bottom-Center Contextual Canvas Hint -->
+      <div id="canvasHint" class="canvas-hint mono hud-layer hidden"></div>
+
+      <!-- Bottom-Right Borderless Eigenvalue Filament Spectrum -->
+      <section class="spectrum-block hud-layer" aria-label="Eigenvalue spectrum">
+        <div class="spec-head mono">
+          <span id="lblSpectrum">PHỔ λ₁…λ₁₀</span>
+          <span id="eigengapBadge" class="spec-gap">k̂ = 2</span>
+        </div>
+        <div id="spectrumBars" class="spec-filaments"></div>
+        <div id="spectrumHint" class="spec-hint mono">Click cột k để đổi K</div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
