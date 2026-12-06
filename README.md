@@ -32,8 +32,8 @@
 |---|---|---|---|
 | 1 | 25521505 | Phan Minh Quân | [K4doz](https://github.com/K4doz) |
 
-- [Live Demo](https://cs115-final-project-demo.vercel.app)
-- [Presentation Slides](https://cs115-final-project-slides.vercel.app)
+- Live Demo: [https://cs115-final-project-demo.vercel.app](https://cs115-final-project-demo.vercel.app)
+- Presentation Slides: [https://cs115-final-project-slides.vercel.app](https://cs115-final-project-slides.vercel.app)
 
 
 ## Nội dung
