@@ -105,7 +105,7 @@ npm install
 npm run dev
 ```
 
-Bản trình chiếu mượt nhất: `npm run build` rồi `npm run preview`, mở `/s/spectral-clustering` và bấm Present.
+Bản trình chiếu mượt nhất: `npm run build` rồi `npm run preview`, mở `/s/spectral-clustering` (bản tiếng Anh: `/s/spectral-clustering-en`) và bấm Present.
 
 ## Ghi công
 
