@@ -37,6 +37,7 @@ code/
   experiments/ Mỗi script sinh một hình hoặc bảng của báo cáo
   tests/       Kiểm tra cài đặt bằng các mệnh đề toán học
   results/     Kết quả số (CSV)
+demo/          Source code và asset của website demo tinh chỉnh các tham số của Spectral Clustering
 slides/        Slide thuyết trình (React, open-slide)
 ```
 
