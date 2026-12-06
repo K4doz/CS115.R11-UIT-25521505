@@ -3054,7 +3054,7 @@ Ngoài ra sigma cục bộ, và thử phân đoạn ảnh.`,
 Meilă–Shi cho góc nhìn bước ngẫu nhiên, Zelnik-Manor–Perona cho sigma cục bộ.`,
   `Cuối cùng, cảm ơn hai cố vấn: Colody Caul, tức Claude Code, hỗ trợ cài đặt và làm slide; Jane Me Nile, tức Gemini, rà soát báo cáo ba vòng.
 Mọi sai sót còn lại là của em.`,
-  `Trước khi kết thúc, em có làm một bản demo tương tác. Mọi người quét mã này để mở trên điện thoại: chọn bộ dữ liệu, kéo σ, đổi số cụm K, hoặc tự vẽ cụm bằng cọ, rồi xem Spectral và K-means chia khác nhau thế nào.`,
+  `Ngoài bộ slide, em có làm thêm một bản demo chạy ngay trên trình duyệt. Các bạn quét mã này để mở trên điện thoại: chọn bộ dữ liệu, kéo σ, đổi số cụm K, hoặc tự vẽ cụm bằng cọ, rồi xem Spectral và K-means chia khác nhau thế nào.`,
   `Toàn bộ báo cáo, code và slide nằm trên GitHub. Mọi người quét mã này để xem và tự chạy lại các thí nghiệm.`,
   `Em cảm ơn cô và các bạn đã lắng nghe. Em sẵn sàng nhận câu hỏi.`,
 ];
