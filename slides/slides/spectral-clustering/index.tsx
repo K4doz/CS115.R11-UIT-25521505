@@ -16,6 +16,7 @@ import mincutImg from './assets/mincut.png';
 import claudeLogo from './assets/logos/claude.svg';
 import geminiLogo from './assets/logos/gemini.svg';
 import repoQr from '@assets/Repo_qrcode_static.png';
+import slidesQr from '@assets/Slides_qrcode_vi.png';
 import demoQr from '@assets/Demo_qrcode_static.png';
 import scenesJson from './assets/scenes.json';
 
@@ -1526,6 +1527,32 @@ const Cover: Page = () => (
       </h1>
       <div style={{ marginTop: 24, fontSize: 36, color: c.soft }}>Từ lý thuyết đồ thị và đại số tuyến tính đến bài toán phân cụm</div>
       <Note style={{ marginTop: 34 }}>GVHD: TS. Dương Việt Hằng · SV: Phan Minh Quân · 25521505</Note>
+    </div>
+    <div
+      className="pop"
+      style={{
+        position: 'absolute',
+        right: 120,
+        top: 120,
+        width: 300,
+        textAlign: 'center',
+        ...delay(1.2),
+      }}
+    >
+      <div
+        style={{
+          width: 300,
+          height: 300,
+          padding: 10,
+          boxSizing: 'border-box',
+          background: '#ece9e4',
+          borderRadius: 20,
+          boxShadow: `0 30px 60px -30px rgba(0,0,0,0.9), 0 0 50px ${c.blue}40`,
+        }}
+      >
+        <img src={slidesQr} alt="Mã QR mở bộ slide này" style={{ width: '100%', height: '100%', display: 'block' }} />
+      </div>
+      <Note style={{ marginTop: 16 }}>Quét để xem slide</Note>
     </div>
   </Shell>
 );

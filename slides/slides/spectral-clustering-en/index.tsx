@@ -16,6 +16,7 @@ import mincutImg from './assets/mincut.png';
 import claudeLogo from './assets/logos/claude.svg';
 import geminiLogo from './assets/logos/gemini.svg';
 import repoQr from '@assets/Repo_qrcode_static.png';
+import slidesQr from '@assets/Slides_qrcode_en.png';
 import demoQr from '@assets/Demo_qrcode_static.png';
 import scenesJson from './assets/scenes.json';
 
@@ -1526,6 +1527,32 @@ const Cover: Page = () => (
       </h1>
       <div style={{ marginTop: 24, fontSize: 36, color: c.soft }}>From graph theory and linear algebra to clustering</div>
       <Note style={{ marginTop: 34 }}>Instructor: Dr. Dương Việt Hằng · Student: Phan Minh Quân · 25521505</Note>
+    </div>
+    <div
+      className="pop"
+      style={{
+        position: 'absolute',
+        right: 120,
+        top: 120,
+        width: 300,
+        textAlign: 'center',
+        ...delay(1.2),
+      }}
+    >
+      <div
+        style={{
+          width: 300,
+          height: 300,
+          padding: 10,
+          boxSizing: 'border-box',
+          background: '#ece9e4',
+          borderRadius: 20,
+          boxShadow: `0 30px 60px -30px rgba(0,0,0,0.9), 0 0 50px ${c.blue}40`,
+        }}
+      >
+        <img src={slidesQr} alt="QR code to open these slides" style={{ width: '100%', height: '100%', display: 'block' }} />
+      </div>
+      <Note style={{ marginTop: 16, whiteSpace: 'nowrap' }}>Scan for the slides</Note>
     </div>
   </Shell>
 );
