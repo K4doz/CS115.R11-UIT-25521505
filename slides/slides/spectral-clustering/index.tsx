@@ -2876,7 +2876,7 @@ const Demo: Page = () => (
         Spectral Clustering <span style={{ whiteSpace: 'nowrap' }}><Em>ngay trên trình duyệt</Em></span>
       </Title>
       <Body>Đổi bộ dữ liệu, σ, số láng giềng và số cụm K; tự vẽ cụm bằng cọ; đi qua từng bước X → W → U → T → nhãn cùng phổ trị riêng. Thuật toán viết lại bằng JavaScript và chạy ngay trên máy của các bạn.</Body>
-      <Note style={{ marginTop: 48 }}>cs-115-final-project-demo.vercel.app</Note>
+      <Note style={{ marginTop: 48 }}>cs115-final-project-demo.vercel.app</Note>
     </Left>
     <div
       className="pop"

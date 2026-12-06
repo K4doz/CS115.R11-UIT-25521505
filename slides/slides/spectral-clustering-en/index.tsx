@@ -2876,7 +2876,7 @@ const Demo: Page = () => (
         Spectral clustering <span style={{ whiteSpace: 'nowrap' }}><Em>in your browser</Em></span>
       </Title>
       <Body>Switch datasets, σ, the number of neighbours and K; paint your own clusters with a brush; step through X → W → U → T → labels next to the eigenvalue spectrum. The algorithm is reimplemented in JavaScript and runs on your own device.</Body>
-      <Note style={{ marginTop: 48 }}>cs-115-final-project-demo.vercel.app</Note>
+      <Note style={{ marginTop: 48 }}>cs115-final-project-demo.vercel.app</Note>
     </Left>
     <div
       className="pop"
