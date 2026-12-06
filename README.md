@@ -25,16 +25,13 @@
 
 - **Đề tài**: Spectral Clustering
 - **Nguồn chính**: U. von Luxburg, *A Tutorial on Spectral Clustering*, Statistics and Computing 17(4), 2007
-- **Demo trực tuyến**: https://cs115-final-project-demo.vercel.app
+- **Live Demo**: https://cs115-final-project-demo.vercel.app
+- **Presentation Slides**: https://cs115-final-project-slides.vercel.app
 - **Sinh viên thực hiện**:
 
 | STT | MSSV | Họ tên | Github |
 |---|---|---|---|
 | 1 | 25521505 | Phan Minh Quân | [K4doz](https://github.com/K4doz) |
-
-- Live Demo: [https://cs115-final-project-demo.vercel.app](https://cs115-final-project-demo.vercel.app)
-- Presentation Slides: [https://cs115-final-project-slides.vercel.app](https://cs115-final-project-slides.vercel.app)
-
 
 ## Nội dung
 
