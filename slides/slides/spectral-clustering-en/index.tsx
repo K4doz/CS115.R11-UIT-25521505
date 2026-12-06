@@ -2867,8 +2867,7 @@ The price: both problems are NP-hard (Wagner & Wagner 1993).`,
   `For RatioCut, with the indicator matrix H, RatioCut = Tr(HᵀLH) and HᵀH = I. [click] Drop the requirement that H is an indicator, keep HᵀH = I. [click] By Rayleigh–Ritz / Ky Fan the minimum is the sum of the k smallest eigenvalues, reached by the matching eigenvectors. The solution is continuous, so K-means rounds it to labels.`,
   // 14 Ncut view
   `Ncut gives the same argument with HᵀDH = I. That is the generalized problem Lu = λDu, i.e. L_rw: Shi–Malik. Substituting U = D^{1/2}H turns it into L_sym: NJW.
-Random-walk view, P = D⁻¹W: Ncut sums the chances of leaving A and leaving Ā in one step. Small Ncut means the walker rarely jumps between clusters.
-(Careful if asked: with the ½ in our Ncut definition, Ncut = ½[P(Ā|A) + P(A|Ā)]; the formula on the slide omits the ½.)`,
+Random-walk view, P = D⁻¹W: Ncut is half the sum of the chances of leaving A and leaving Ā in one step. The ½ comes from the ½ in our Ncut definition. Small Ncut means the walker rarely jumps between clusters.`,
   // 15 Algorithm
   `NJW in five steps: build W, form L_sym, take the k smallest eigenvectors as U, normalize each row to length 1 to get T, run K-means on T.
 The three variants differ only in steps 2 to 4: unnormalized uses L (RatioCut), Shi–Malik solves Lu = λDu (Ncut, no row normalization), NJW uses L_sym plus row normalization.`,
