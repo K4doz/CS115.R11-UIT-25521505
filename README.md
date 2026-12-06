@@ -107,7 +107,7 @@ npm run dev
 
 Bản trình chiếu mượt nhất: `npm run build` rồi `npm run preview`, mở `/s/spectral-clustering` (bản tiếng Anh: `/s/spectral-clustering-en`) và bấm Present.
 
-## Ghi công
+## Assets
 
 - Ảnh Ulrike von Luxburg: machinelearningforscience.de (ĐH Tübingen).
 - Font: Be Vietnam Pro, Instrument Serif, JetBrains Mono, Newsreader (SIL Open Font License).
