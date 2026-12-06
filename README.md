@@ -11,7 +11,7 @@
 - **Khoa quản lý**: Khoa học Máy tính
 - **Lớp học**: CS115.R11
 - **Học kì**: 1
-- **Năm học**: 2026-2027
+- **Năm học**: 2026 - 2027
 
 ## Giảng viên
 
