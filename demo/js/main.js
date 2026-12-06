@@ -13,7 +13,7 @@ import {
 import { createParticleRenderer } from './particles.js';
 import { I18N } from './i18n.js';
 
-const MAX_POINTS = 1000;
+const MAX_POINTS = 2000; // the renderer has 2000 model particles: one per point at most
 const DEFAULT_N = 400;
 const K_MIN = 1;
 const K_MAX = 20;
@@ -75,6 +75,7 @@ let state = Object.freeze({
   // last solver output; it belongs to dataset `resultVersion` (may lag while the worker runs)
   result: null,
   resultVersion: -1,
+  resultPoints: null,
   kmLabels: null,
   ariSpectral: null,
   ariKmeans: null,
@@ -92,7 +93,39 @@ function setDataset(dataset, extra = {}) {
   updateState({ dataset, datasetVersion: state.datasetVersion + 1, ...extra });
 }
 
+// Undo/redo for brush strokes and Reset (whole datasets; they share point objects, so this is cheap).
+const undoStack = [];
+const redoStack = [];
+const HISTORY_MAX = 60;
+
+function rememberForUndo() {
+  undoStack.push(state.dataset);
+  if (undoStack.length > HISTORY_MAX) undoStack.shift();
+  redoStack.length = 0;
+}
+
+function clearHistory() {
+  undoStack.length = 0;
+  redoStack.length = 0;
+}
+
+function stepHistory(from, to) {
+  if (from.length === 0) return;
+  to.push(state.dataset);
+  setDataset(from.pop());
+  refreshAll();
+}
+
 const isFresh = () => state.result !== null && state.resultVersion === state.datasetVersion;
+
+// Same objects for the shared prefix: the current points are the solved ones plus/minus a few brush strokes.
+function samePrefix(a, b) {
+  if (!a || !b || a.length === 0 || b.length === 0) return false;
+  const m = Math.min(a.length, b.length);
+  return a[0] === b[0] && a[m - 1] === b[m - 1];
+}
+// While the worker catches up with a brush stroke, keep the previous colours/edges instead of flashing grey.
+const isUsable = () => isFresh() || (state.result !== null && samePrefix(state.resultPoints, state.dataset.points));
 
 // DOM references
 const appEl = document.getElementById('app');
@@ -146,6 +179,7 @@ const kSlider = document.getElementById('kSlider');
 const kVal = document.getElementById('kVal');
 const autoKBtn = document.getElementById('autoKBtn');
 const resetBtn = document.getElementById('resetBtn');
+const undoBtn = document.getElementById('undoBtn');
 
 const heroMetricEl = document.getElementById('heroMetric');
 const ariPrimaryEl = document.getElementById('ariPrimary');
@@ -169,6 +203,7 @@ let worker = null;
 let workerBusy = false;
 let queuedRequest = null;
 let lastRequest = null;
+const pointsByVersion = new Map();
 
 function onSolved(res) {
   workerBusy = false;
@@ -179,6 +214,8 @@ function onSolved(res) {
     worker.postMessage(next);
   }
   const latest = res.id === solveSeq;
+  const resultPoints = pointsByVersion.get(res.version) ?? null;
+  for (const v of pointsByVersion.keys()) if (v < res.version) pointsByVersion.delete(v);
   // An older answer for the same points still shows progress while dragging; for other points it is useless.
   if (!latest && res.version !== state.datasetVersion) return;
   const ok = !res.errorKey;
@@ -195,6 +232,7 @@ function onSolved(res) {
         }
       : null,
     resultVersion: res.version,
+    resultPoints,
     kmLabels: ok ? res.kmLabels : null,
     ariSpectral: ok ? res.ariSpectral : null,
     ariKmeans: ok ? res.ariKmeans : null,
@@ -236,6 +274,7 @@ function requestSolve() {
     seed,
   };
   lastRequest = req;
+  pointsByVersion.set(datasetVersion, dataset.points);
   updateState({ solving: true });
   if (!worker) {
     onSolved(solveScene(req));
@@ -288,7 +327,7 @@ function setHudScale(nextScale) {
 function activeLabelsForScene() {
   const { stage, colorMode, result, kmLabels, dataset } = state;
   if (colorMode === 'truth') return dataset.labels;
-  if (stage === 0 || stage === 1 || !isFresh()) return null;
+  if (stage === 0 || stage === 1 || !isUsable()) return null;
   if (colorMode === 'kmeans' && kmLabels) return kmLabels;
   return result.labels;
 }
@@ -515,6 +554,8 @@ function syncUI() {
   document.getElementById('lblBrushN').textContent = dict.brushCount;
   document.getElementById('toolObserve').textContent = dict.modeObserve;
   document.getElementById('toolPaint').textContent = dict.modePaint;
+  undoBtn.textContent = dict.undo;
+  undoBtn.disabled = undoStack.length === 0;
   resetBtn.textContent = dict.reset;
   document.getElementById('lblClustersK').textContent = dict.clustersK;
   document.getElementById('lblSpectrum').textContent = dict.spectrumTitle;
@@ -599,7 +640,7 @@ function pushSceneToRenderer() {
     stage: state.stage,
     points: state.dataset.points,
     labels: activeLabelsForScene(),
-    edges: fresh ? state.result.edges : null,
+    edges: isUsable() ? state.result.edges : null,
     U: fresh ? state.result.U : null,
     T: fresh ? state.result.T : null,
     k: state.k,
@@ -708,6 +749,7 @@ document.getElementById('presetGrid').addEventListener('click', (e) => {
   sigmaSlider.value = String(ds.suggestedSigma);
   knnSlider.value = String(ds.suggestedKnn);
   kSlider.value = String(ds.defaultK);
+  clearHistory();
   setDataset(ds, {
     preset,
     sigma: ds.suggestedSigma,
@@ -725,6 +767,7 @@ noiseSlider.addEventListener('input', () => {
     syncUI();
     return;
   }
+  clearHistory();
   setDataset(generatePreset(state.preset, state.nSamples, noise, state.seed), { noise });
   refreshAll();
 });
@@ -736,6 +779,7 @@ samplesSlider.addEventListener('input', () => {
     syncUI();
     return;
   }
+  clearHistory();
   setDataset(generatePreset(state.preset, nSamples, state.noise, state.seed), { nSamples });
   refreshAll();
 });
@@ -750,7 +794,10 @@ document.querySelectorAll('[data-tool]').forEach((btn) => {
   btn.addEventListener('click', () => setTool(btn.dataset.tool));
 });
 
+undoBtn.addEventListener('click', () => stepHistory(undoStack, redoStack));
+
 resetBtn.addEventListener('click', () => {
+  rememberForUndo();
   setDataset(generatePreset(state.preset, state.nSamples, state.noise, state.seed));
   refreshAll();
 });
@@ -837,10 +884,7 @@ function dabAt(clientX, clientY, label) {
   for (let i = 0; i < Math.min(room, state.brushCount); i++) {
     const rr = R * Math.sqrt(Math.random()); // uniform over the disc
     const th = Math.random() * Math.PI * 2;
-    batch.push([
-      Math.max(-0.98, Math.min(0.98, cx + rr * Math.cos(th))),
-      Math.max(-0.98, Math.min(0.98, cy + rr * Math.sin(th))),
-    ]);
+    batch.push([cx + rr * Math.cos(th), cy + rr * Math.sin(th)]);
   }
   setDataset(appendCustomPoints(state.dataset, batch, label));
   stroke = { label, x: cx, y: cy };
@@ -866,6 +910,7 @@ fieldCanvas.addEventListener('pointerdown', (e) => {
 
   if (wantsPaint(e)) {
     updateBrushPreview(e);
+    if (!isFull()) rememberForUndo(); // one undo step per stroke
     dabAt(e.clientX, e.clientY, nextStrokeLabel());
   } else {
     renderer.setOrbiting(true);
@@ -882,6 +927,7 @@ fieldCanvas.addEventListener('pointermove', (e) => {
 
   if (wantsPaint(e)) {
     if (!stroke) {
+      if (!isFull()) rememberForUndo();
       dabAt(e.clientX, e.clientY, nextStrokeLabel());
       return;
     }
@@ -913,7 +959,16 @@ fieldCanvas.addEventListener('pointerleave', (e) => {
 
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    const key = e.key.toLowerCase();
+    if (key === 'z' || key === 'y') {
+      e.preventDefault();
+      if (key === 'y' || e.shiftKey) stepHistory(redoStack, undoStack);
+      else stepHistory(undoStack, redoStack);
+    }
+    return;
+  }
+  if (e.altKey) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key >= '1' && e.key <= '5') {
     updateState({ stage: Number(e.key) - 1 });

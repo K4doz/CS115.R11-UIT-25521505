@@ -369,12 +369,41 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     }
   }
 
+  // Points appended by the brush or removed by undo keep the same objects for the shared prefix:
+  // that is an edit of the current data, not a new dataset.
+  function isEdit(prev, next) {
+    if (!prev || !next || prev === next || prev.length === 0 || next.length === 0) return false;
+    const m = Math.min(prev.length, next.length);
+    return prev[0] === next[0] && prev[m - 1] === next[m - 1];
+  }
+
+  /** Particles whose point changed jump straight to it, so a brush dab shows up under the cursor at once. */
+  function snapRemapped(nOld, nNew) {
+    const { cx, cy, radius } = stageBox;
+    for (let i = 0; i < NM; i++) {
+      const jNew = i % nNew;
+      if (nOld > 0 && i % nOld === jNew) continue;
+      const [dx, dy] = scene.points[jNew];
+      const jit = i < nNew ? 0 : 4.5;
+      const x = cx + dx * radius + GX[i] * jit;
+      const y = cy - dy * radius + GY[i] * jit;
+      FX[i] = x;
+      FY[i] = y;
+      TX[i] = x;
+      TY[i] = y;
+      VX[i] = 0;
+      VY[i] = 0;
+    }
+  }
+
   function setScene(next) {
+    const prevPoints = scene.points;
+    const edit = isEdit(prevPoints, next.points);
     const shouldSwirl =
       next.stage !== scene.stage ||
       next.k !== scene.k ||
       next.variant !== scene.variant ||
-      (next.points && next.points.length !== scene.points.length);
+      (next.points && next.points.length !== prevPoints.length && !edit);
 
     const uNorm = next.U ? normalizeEmbeddingCoords(next.U, false) : next.U === null ? null : scene.uNorm;
     const tNorm = next.T
@@ -393,6 +422,10 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     };
     updateStageBox();
     if (shouldSwirl) swirlPending = true;
+    // embedding stages place particles from U/T, not from the points; there is no brush there
+    if (edit && next.points.length !== prevPoints.length && scene.stage !== 2 && scene.stage !== 3) {
+      snapRemapped(prevPoints.length, next.points.length);
+    }
   }
 
   function addOrbitDelta(dx, dy) {
@@ -408,9 +441,8 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     const rect = fieldCanvas.getBoundingClientRect();
     const vx = ((clientX - rect.left) / Math.max(1, rect.width)) * virtW;
     const vy = ((clientY - rect.top) / Math.max(1, rect.height)) * VIRT_H;
-    const dx = (vx - stageBox.cx) / stageBox.radius;
-    const dy = -(vy - stageBox.cy) / stageBox.radius;
-    return [Math.max(-0.98, Math.min(0.98, dx)), Math.max(-0.98, Math.min(0.98, dy))];
+    // no clamping: anywhere on the canvas is a valid place to paint
+    return [(vx - stageBox.cx) / stageBox.radius, -(vy - stageBox.cy) / stageBox.radius];
   }
 
   /** Brush preview at a client position; rData is the brush radius in data units. */

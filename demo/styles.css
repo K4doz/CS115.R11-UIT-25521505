@@ -551,6 +551,15 @@ body {
   color: var(--text);
 }
 
+.mini-tab:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mini-tab:disabled:hover {
+  color: var(--muted);
+}
+
 .mini-tab.active {
   color: var(--accent);
   text-shadow: 0 0 12px rgba(143, 176, 255, 0.5);
