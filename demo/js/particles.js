@@ -9,7 +9,10 @@
 
 import { computeStageBox } from './viewport.js';
 
-const NM = 2000;
+// Up to 4000 data points; below 2000 points only the first 2000 model particles are used (jittered
+// copies), the rest stay invisible so the look of the presets does not change.
+const NM = 4000;
+const NM_BASE = 2000;
 const NA = 1400;
 const NP = NM + NA;
 const VIRT_H = 1080;
@@ -308,7 +311,7 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     FR[i] = GREY[0];
     FG[i] = GREY[1];
     FB[i] = GREY[2];
-    FA[i] = i < NM ? 0.25 : AMB[i];
+    FA[i] = i < NM_BASE ? 0.25 : i < NM ? 0 : AMB[i];
   }
 
   let cssW = 1280;
@@ -380,9 +383,11 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
   /** Particles whose point changed jump straight to it, so a brush dab shows up under the cursor at once. */
   function snapRemapped(nOld, nNew) {
     const { cx, cy, radius } = stageBox;
-    for (let i = 0; i < NM; i++) {
+    const oldActive = Math.max(NM_BASE, nOld);
+    const newActive = Math.min(NM, Math.max(NM_BASE, nNew));
+    for (let i = 0; i < newActive; i++) {
       const jNew = i % nNew;
-      if (nOld > 0 && i % nOld === jNew) continue;
+      if (nOld > 0 && i < oldActive && i % nOld === jNew) continue;
       const [dx, dy] = scene.points[jNew];
       const jit = i < nNew ? 0 : 4.5;
       const x = cx + dx * radius + GX[i] * jit;
@@ -625,8 +630,10 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     const doSwirl = swirlPending && !reducedMotion;
     swirlPending = false;
 
+    const active = Math.min(NM, Math.max(NM_BASE, n));
     for (let i = 0; i < NP; i++) {
-      const isModel = i < NM;
+      const isModel = i < active;
+      const spare = i >= active && i < NM;
       let tx = 0;
       let ty = 0;
       let rgb = GREY;
@@ -684,6 +691,8 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
           ta = (isAnchor ? 0.48 : 0.29) * depthBoost;
         }
       }
+
+      if (spare) ta = 0;
 
       // Carry wrapping ambient targets across screen edges without streaking
       if (!doSwirl && (Math.abs(tx - TX[i]) > 400 || Math.abs(ty - TY[i]) > 400)) {

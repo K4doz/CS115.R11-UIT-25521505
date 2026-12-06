@@ -13,7 +13,7 @@ import {
 import { createParticleRenderer } from './particles.js';
 import { I18N } from './i18n.js';
 
-const MAX_POINTS = 2000; // the renderer has 2000 model particles: one per point at most
+const MAX_POINTS = 4000; // the renderer has 4000 model particles: one per point at most
 const DEFAULT_N = 400;
 const K_MIN = 1;
 const K_MAX = 20;
@@ -56,7 +56,7 @@ let state = Object.freeze({
   seed: 42,
   tool: 'observe',
   brushRadius: 0.08,
-  brushCount: 30,
+  brushCount: 15,
   variant: 'njw',
   affinity: 'rbf',
   sigma: initialDataset.suggestedSigma,
@@ -237,6 +237,7 @@ function onSolved(res) {
     ariSpectral: ok ? res.ariSpectral : null,
     ariKmeans: ok ? res.ariKmeans : null,
     solveMs: ok ? res.solveMs : 0,
+    solveSampled: ok ? res.sampled : 0,
     errorKey: res.errorKey,
     solving: !latest,
   });
@@ -606,7 +607,8 @@ function syncUI() {
 
   lblAriMainEl.textContent = `${dict.ariLabel} · ${(showKmPrimary ? dict.vsKm : dict.vsSpec).toUpperCase()}`;
   showAri(mainAri, state.colorMode);
-  ariSecondaryLineEl.textContent = `vs ${altName} ${fmtAri(altAri)} · ${compCount} ${dict.compUnit} · ${timeText}`;
+  const sampledText = state.solveSampled ? ` · ${dict.sampledNote(state.solveSampled)}` : '';
+  ariSecondaryLineEl.textContent = `vs ${altName} ${fmtAri(altAri)} · ${compCount} ${dict.compUnit} · ${timeText}${sampledText}`;
   heroMetricEl.classList.toggle('is-solving', state.solving);
 
   ariPrimaryEl.classList.remove('warn', 'neutral');
@@ -887,7 +889,35 @@ function dabAt(clientX, clientY, label) {
     batch.push([cx + rr * Math.cos(th), cy + rr * Math.sin(th)]);
   }
   setDataset(appendCustomPoints(state.dataset, batch, label));
-  stroke = { label, x: cx, y: cy };
+  stroke = { label, x: cx, y: cy, carry: 0 };
+  refreshAll();
+}
+
+/** Dragging deposits one dab's worth of points per brush diameter travelled (fractions carried over). */
+function strokeTo(clientX, clientY) {
+  const [px, py] = renderer.screenToDataCoords(clientX, clientY);
+  const R = state.brushRadius;
+  const dx = px - stroke.x;
+  const dy = py - stroke.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0) return;
+  stroke.carry += (state.brushCount * dist) / (2 * R);
+  const room = MAX_POINTS - state.dataset.points.length;
+  const count = Math.min(room, Math.floor(stroke.carry));
+  stroke.carry -= Math.floor(stroke.carry);
+  const x0 = stroke.x;
+  const y0 = stroke.y;
+  stroke.x = px;
+  stroke.y = py;
+  if (count <= 0) return;
+  const batch = [];
+  for (let i = 0; i < count; i++) {
+    const t = Math.random();
+    const rr = R * Math.sqrt(Math.random());
+    const th = Math.random() * Math.PI * 2;
+    batch.push([x0 + dx * t + rr * Math.cos(th), y0 + dy * t + rr * Math.sin(th)]);
+  }
+  setDataset(appendCustomPoints(state.dataset, batch, stroke.label));
   refreshAll();
 }
 
@@ -931,9 +961,7 @@ fieldCanvas.addEventListener('pointermove', (e) => {
       dabAt(e.clientX, e.clientY, nextStrokeLabel());
       return;
     }
-    // dragging lays dabs about one radius apart, all in the same cluster
-    const [px, py] = renderer.screenToDataCoords(e.clientX, e.clientY);
-    if (Math.hypot(px - stroke.x, py - stroke.y) >= state.brushRadius * 0.9) dabAt(e.clientX, e.clientY, stroke.label);
+    strokeTo(e.clientX, e.clientY); // same cluster as the dab that started the stroke
   } else {
     renderer.addOrbitDelta(dx, dy);
   }

@@ -293,3 +293,14 @@ test('topEdges caps the edge list and samples ties across the whole graph', () =
   const maxI = Math.max(...edges.map(([i]) => i));
   assert.ok(maxI > 900, `ties must not be cut by index order (max i = ${maxI})`);
 });
+
+test('solveScene above SOLVE_MAX solves on landmarks and labels every point', () => {
+  const ds = generatePreset('moons', 2500, 0.06, 42);
+  const res = solveScene({ id: 1, version: 0, points: ds.points, labels: ds.labels, k: 2, variant: 'njw', affinity: 'rbf', sigma: 0.14, nNeighbors: 10, seed: 42 });
+  assert.equal(res.errorKey, null);
+  assert.equal(res.sampled, 2000);
+  assert.equal(res.labels.length, 2500);
+  assert.equal(res.U.length, 2500);
+  assert.ok(res.ariSpectral > 0.95, `ARI ${res.ariSpectral}`);
+  assert.ok(res.edges.every(([i, j]) => i < 2500 && j < 2500));
+});
