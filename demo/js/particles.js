@@ -13,8 +13,8 @@ const NM = 2000;
 const NA = 1400;
 const NP = NM + NA;
 const VIRT_H = 1080;
-const MAX_DRAWN_EDGES = 2400;
 
+// 20 colours so K up to 20 never repeats a colour; first 10 match the slide deck's palette.
 export const PALETTE = [
   [126, 166, 255], // Blue
   [255, 122, 89],  // Coral
@@ -22,6 +22,20 @@ export const PALETTE = [
   [233, 180, 76],  // Amber
   [197, 140, 255], // Violet
   [95, 208, 224],  // Cyan
+  [255, 143, 184], // Pink
+  [168, 199, 106], // Olive
+  [208, 212, 220], // Silver
+  [255, 92, 92],   // Red
+  [120, 128, 255], // Indigo
+  [255, 196, 140], // Peach
+  [64, 196, 150],  // Teal
+  [232, 116, 222], // Magenta
+  [150, 214, 255], // Sky
+  [255, 232, 112], // Yellow
+  [204, 156, 116], // Tan
+  [124, 244, 206], // Aquamarine
+  [255, 164, 64],  // Orange
+  [176, 180, 255], // Lavender
 ];
 const NONE = [205, 212, 228];
 const GREY = [150, 166, 200];
@@ -119,21 +133,6 @@ function normalizeEmbeddingCoords(mat, isUnitSphere) {
     (row[1] ?? 0) * scale,
     cols >= 3 ? (row[2] ?? 0) * scale : 0,
   ]);
-}
-
-function selectTopEdges(W) {
-  const n = W.length;
-  const all = [];
-  for (let i = 0; i < n; i++) {
-    const row = W[i];
-    for (let j = i + 1; j < n; j++) {
-      const w = row[j];
-      if (w > 0.12) all.push([i, j, w]);
-    }
-  }
-  if (all.length <= MAX_DRAWN_EDGES) return all;
-  all.sort((a, b) => b[2] - a[2]);
-  return all.slice(0, MAX_DRAWN_EDGES);
 }
 
 function twinkle(t, ph) {
@@ -326,6 +325,8 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
   let swirlPending = true;
   let edgeFade = 0;
   let axesFade = 0;
+  // brush preview in virtual (1080-high) coordinates; r is in virtual px
+  const brush = { visible: false, x: 0, y: 0, r: 0, full: false };
 
   let scene = {
     stage: 0,
@@ -381,7 +382,7 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
       : next.T === null
         ? null
         : scene.tNorm;
-    const edges = next.W ? selectTopEdges(next.W) : next.W === null ? [] : scene.edges;
+    const edges = next.edges ?? [];
 
     scene = {
       ...scene,
@@ -412,12 +413,48 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     return [Math.max(-0.98, Math.min(0.98, dx)), Math.max(-0.98, Math.min(0.98, dy))];
   }
 
+  /** Brush preview at a client position; rData is the brush radius in data units. */
+  function setBrush(clientX, clientY, rData, visible, full = false) {
+    const rect = fieldCanvas.getBoundingClientRect();
+    brush.visible = visible;
+    brush.full = full;
+    brush.x = ((clientX - rect.left) / Math.max(1, rect.width)) * virtW;
+    brush.y = ((clientY - rect.top) / Math.max(1, rect.height)) * VIRT_H;
+    brush.r = rData * stageBox.radius;
+  }
+
+  function drawBrush() {
+    const { x, y, r, full } = brush;
+    const rgb = full ? '255, 122, 89' : '143, 176, 255';
+    octx.save();
+    const g = octx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb}, 0.16)`);
+    g.addColorStop(1, `rgba(${rgb}, 0.03)`);
+    octx.fillStyle = g;
+    octx.beginPath();
+    octx.arc(x, y, r, 0, Math.PI * 2);
+    octx.fill();
+    octx.lineWidth = 1.4;
+    octx.strokeStyle = `rgba(${rgb}, 0.85)`;
+    octx.shadowColor = `rgba(${rgb}, 0.9)`;
+    octx.shadowBlur = 10;
+    octx.stroke();
+    octx.shadowBlur = 0;
+    octx.beginPath();
+    octx.moveTo(x - 5, y);
+    octx.lineTo(x + 5, y);
+    octx.moveTo(x, y - 5);
+    octx.lineTo(x, y + 5);
+    octx.stroke();
+    octx.restore();
+  }
+
   function drawOverlay(is3D, showRing) {
     if (!octx) return;
     octx.setTransform(1, 0, 0, 1, 0, 0);
     octx.clearRect(0, 0, physW, physH);
 
-    if (edgeFade < 0.008 && axesFade < 0.008) return;
+    if (edgeFade < 0.008 && axesFade < 0.008 && !brush.visible) return;
 
     octx.setTransform(uScale, 0, 0, uScale, 0, 0);
     const { cx, cy, radius } = stageBox;
@@ -498,6 +535,8 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
       octx.stroke();
       octx.restore();
     }
+
+    if (brush.visible) drawBrush();
   }
 
   function render2DFallback(t, trailAlpha) {
@@ -677,6 +716,7 @@ export function createParticleRenderer(fieldCanvas, overlayCanvas) {
     addOrbitDelta,
     setOrbiting,
     screenToDataCoords,
+    setBrush,
     isWebGL: () => glPipe !== null,
     destroy() {
       cancelAnimationFrame(rafId);

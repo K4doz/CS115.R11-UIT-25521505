@@ -1,8 +1,5 @@
-import {
-  spectralCluster,
-  kMeansPlusPlus,
-  adjustedRandIndex,
-} from './math.js';
+import { SPECTRUM_SIZE } from './math.js';
+import { solveScene } from './solve.js';
 import {
   generatePreset,
   appendCustomPoints,
@@ -16,8 +13,16 @@ import {
 import { createParticleRenderer } from './particles.js';
 import { I18N } from './i18n.js';
 
-const MAX_POINTS = 320;
+const MAX_POINTS = 1000;
+const DEFAULT_N = 400;
+const K_MIN = 1;
+const K_MAX = 20;
+const BRUSH_R_MIN = 0.02;
+const BRUSH_R_MAX = 0.3;
 const SCALE_STORAGE_KEY = 'cs115_spectral_hud_scale';
+
+const clampK = (v) => Math.max(K_MIN, Math.min(K_MAX, Math.round(v)));
+const clampBrushR = (v) => Math.round(Math.max(BRUSH_R_MIN, Math.min(BRUSH_R_MAX, v)) * 100) / 100;
 
 function loadSavedScale() {
   try {
@@ -36,7 +41,7 @@ function persistScale(scale) {
   }
 }
 
-const initialDataset = generatePreset('moons', 180, 0.06, 42);
+const initialDataset = generatePreset('moons', DEFAULT_N, 0.06, 42);
 const initialScale = loadSavedScale();
 const initialProfile = resolveViewportProfile(window.innerWidth, window.innerHeight, {
   hudScale: initialScale,
@@ -47,9 +52,11 @@ let state = Object.freeze({
   stage: 0,
   preset: 'moons',
   noise: 0.06,
-  nSamples: 180,
+  nSamples: DEFAULT_N,
   seed: 42,
   tool: 'observe',
+  brushRadius: 0.08,
+  brushCount: 30,
   variant: 'njw',
   affinity: 'rbf',
   sigma: initialDataset.suggestedSigma,
@@ -64,18 +71,28 @@ let state = Object.freeze({
   displayOpen: false,
   profile: initialProfile,
   dataset: initialDataset,
+  datasetVersion: 0,
+  // last solver output; it belongs to dataset `resultVersion` (may lag while the worker runs)
   result: null,
+  resultVersion: -1,
   kmLabels: null,
   ariSpectral: null,
   ariKmeans: null,
   solveMs: 0,
   errorKey: null,
+  solving: false,
 });
 
 function updateState(patch) {
   state = Object.freeze({ ...state, ...patch });
   return state;
 }
+
+function setDataset(dataset, extra = {}) {
+  updateState({ dataset, datasetVersion: state.datasetVersion + 1, ...extra });
+}
+
+const isFresh = () => state.result !== null && state.resultVersion === state.datasetVersion;
 
 // DOM references
 const appEl = document.getElementById('app');
@@ -114,6 +131,11 @@ const noiseSlider = document.getElementById('noiseSlider');
 const noiseVal = document.getElementById('noiseVal');
 const samplesSlider = document.getElementById('samplesSlider');
 const samplesVal = document.getElementById('samplesVal');
+const brushRowEl = document.getElementById('brushRow');
+const brushRSlider = document.getElementById('brushRSlider');
+const brushRVal = document.getElementById('brushRVal');
+const brushNSlider = document.getElementById('brushNSlider');
+const brushNVal = document.getElementById('brushNVal');
 const sigmaRow = document.getElementById('sigmaRow');
 const sigmaSlider = document.getElementById('sigmaSlider');
 const sigmaVal = document.getElementById('sigmaVal');
@@ -125,6 +147,7 @@ const kVal = document.getElementById('kVal');
 const autoKBtn = document.getElementById('autoKBtn');
 const resetBtn = document.getElementById('resetBtn');
 
+const heroMetricEl = document.getElementById('heroMetric');
 const ariPrimaryEl = document.getElementById('ariPrimary');
 const lblAriMainEl = document.getElementById('lblAriMain');
 const ariSecondaryLineEl = document.getElementById('ariSecondaryLine');
@@ -132,11 +155,99 @@ const spectrumBarsEl = document.getElementById('spectrumBars');
 const eigengapBadgeEl = document.getElementById('eigengapBadge');
 
 const renderer = createParticleRenderer(fieldCanvas, overlayCanvas);
+const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 window.__SPECTRAL_DEMO__ = {
   isWebGL: () => renderer.isWebGL(),
   getProfile: () => state.profile,
+  getState: () => state,
 };
+
+// ───────── Solver: Web Worker with a latest-wins queue (sync fallback) ─────────
+let solveSeq = 0;
+let worker = null;
+let workerBusy = false;
+let queuedRequest = null;
+let lastRequest = null;
+
+function onSolved(res) {
+  workerBusy = false;
+  if (queuedRequest && worker) {
+    const next = queuedRequest;
+    queuedRequest = null;
+    workerBusy = true;
+    worker.postMessage(next);
+  }
+  const latest = res.id === solveSeq;
+  // An older answer for the same points still shows progress while dragging; for other points it is useless.
+  if (!latest && res.version !== state.datasetVersion) return;
+  const ok = !res.errorKey;
+  updateState({
+    result: ok
+      ? {
+          labels: res.labels,
+          U: res.U,
+          T: res.T,
+          eigenvalues: res.eigenvalues,
+          khat: res.khat,
+          components: res.components,
+          edges: res.edges,
+        }
+      : null,
+    resultVersion: res.version,
+    kmLabels: ok ? res.kmLabels : null,
+    ariSpectral: ok ? res.ariSpectral : null,
+    ariKmeans: ok ? res.ariKmeans : null,
+    solveMs: ok ? res.solveMs : 0,
+    errorKey: res.errorKey,
+    solving: !latest,
+  });
+  syncUI();
+  pushSceneToRenderer();
+}
+
+try {
+  worker = new Worker(new URL('./solver.worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => onSolved(e.data);
+  worker.onerror = (e) => {
+    console.warn('Solver worker failed; solving on the main thread instead.', e.message || e);
+    worker.terminate();
+    worker = null;
+    workerBusy = false;
+    queuedRequest = null;
+    if (lastRequest) onSolved(solveScene(lastRequest));
+  };
+} catch {
+  worker = null;
+}
+
+function requestSolve() {
+  const { dataset, datasetVersion, k, variant, affinity, sigma, nNeighbors, seed } = state;
+  const req = {
+    id: ++solveSeq,
+    version: datasetVersion,
+    points: dataset.points,
+    labels: dataset.labels,
+    k,
+    variant,
+    affinity,
+    sigma,
+    nNeighbors,
+    seed,
+  };
+  lastRequest = req;
+  updateState({ solving: true });
+  if (!worker) {
+    onSolved(solveScene(req));
+    return;
+  }
+  if (workerBusy) {
+    queuedRequest = req;
+    return;
+  }
+  workerBusy = true;
+  worker.postMessage(req);
+}
 
 function applyViewportProfile() {
   const profile = resolveViewportProfile(window.innerWidth, window.innerHeight, {
@@ -174,115 +285,127 @@ function setHudScale(nextScale) {
   pushSceneToRenderer();
 }
 
-function computeModel() {
-  const { dataset, k, variant, affinity, sigma, nNeighbors, seed } = state;
-  const n = dataset.points.length;
-
-  if (n < k + 2) {
-    updateState({
-      result: null,
-      kmLabels: null,
-      ariSpectral: null,
-      ariKmeans: null,
-      solveMs: 0,
-      errorKey: 'errNeedPoints',
-    });
-    return;
-  }
-
-  const t0 = performance.now();
-  try {
-    const res = spectralCluster(dataset.points, {
-      nClusters: k,
-      variant,
-      affinity,
-      sigma,
-      nNeighbors,
-      seed,
-    });
-    const km = kMeansPlusPlus(dataset.points, k, 10, seed);
-    const solveMs = Math.max(1, Math.round(performance.now() - t0));
-    const ariSpectral = adjustedRandIndex(dataset.labels, res.labels);
-    const ariKmeans = adjustedRandIndex(dataset.labels, km.labels);
-
-    updateState({
-      result: res,
-      kmLabels: km.labels,
-      ariSpectral,
-      ariKmeans,
-      solveMs,
-      errorKey: null,
-    });
-  } catch (err) {
-    const isIsolated = err instanceof Error && /isolated|cô lập/i.test(err.message);
-    if (!isIsolated) {
-      console.error('Spectral clustering error:', err);
-    }
-    updateState({
-      result: null,
-      kmLabels: null,
-      ariSpectral: null,
-      ariKmeans: null,
-      solveMs: 0,
-      errorKey: 'errIsolated',
-    });
-  }
-}
-
 function activeLabelsForScene() {
   const { stage, colorMode, result, kmLabels, dataset } = state;
-  if (stage === 0 || stage === 1) {
-    return colorMode === 'truth' ? dataset.labels : null;
-  }
-  if (colorMode === 'kmeans' && kmLabels) return kmLabels;
   if (colorMode === 'truth') return dataset.labels;
-  return result ? result.labels : null;
+  if (stage === 0 || stage === 1 || !isFresh()) return null;
+  if (colorMode === 'kmeans' && kmLabels) return kmLabels;
+  return result.labels;
+}
+
+// ───────── Eigenvalue spectrum (same look as the slide deck's Spectrum) ─────────
+const specBars = [];
+const specGapLine = document.createElement('div');
+specGapLine.className = 'spec-gapline';
+const specGapLabel = document.createElement('span');
+specGapLabel.className = 'spec-gaplabel mono';
+specGapLine.appendChild(specGapLabel);
+spectrumBarsEl.appendChild(specGapLine);
+
+for (let i = 0; i < SPECTRUM_SIZE; i++) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'fil-col';
+  const fill = document.createElement('span');
+  fill.className = 'fil-bar';
+  const idx = document.createElement('span');
+  idx.className = 'fil-idx';
+  btn.append(fill, idx);
+  btn.addEventListener('click', () => {
+    const nextK = clampK(i + 1);
+    kSlider.value = String(nextK);
+    updateState({ k: nextK });
+    refreshAll();
+  });
+  spectrumBarsEl.appendChild(btn);
+  specBars.push({ btn, fill, idx });
 }
 
 function renderSpectrum() {
   const dict = I18N[state.lang];
-  spectrumBarsEl.textContent = '';
-
   const eigs = state.result ? state.result.eigenvalues : [];
-  const khat = state.result ? state.result.khat : 2;
-  const count = Math.min(10, eigs.length);
+  const khat = state.result ? state.result.khat : null;
+  const count = Math.min(SPECTRUM_SIZE, eigs.length);
 
-  eigengapBadgeEl.textContent = `${dict.eigengapLabel} ${count > 0 ? khat : '—'}`;
-  autoKBtn.textContent = `Auto k̂ = ${Math.max(2, Math.min(6, khat))}`;
+  eigengapBadgeEl.textContent = `${dict.eigengapLabel} ${khat ?? '—'}`;
+  autoKBtn.textContent = `Auto k̂ = ${khat ? clampK(khat) : '—'}`;
+  spectrumBarsEl.classList.toggle('stale', state.solving || !isFresh());
 
-  if (count === 0) return;
-
-  const slice = eigs.slice(0, count);
-  const maxVal = Math.max(1e-6, ...slice);
-
-  for (let i = 0; i < count; i++) {
-    const val = Math.max(0, slice[i]);
-    const pct = Math.max(5, Math.round((val / maxVal) * 100));
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'fil-col';
-    if (i < state.k) btn.classList.add('in-k');
-    if (i === khat) btn.classList.add('is-gap');
+  const maxVal = Math.max(1e-9, ...eigs.slice(0, count)) * 1.08;
+  for (let i = 0; i < SPECTRUM_SIZE; i++) {
+    const { btn, fill, idx } = specBars[i];
+    const on = i < count;
+    btn.classList.toggle('hidden', !on);
+    if (!on) continue;
+    const val = Math.max(0, eigs[i]);
+    fill.style.height = `calc((100% - var(--lab-h)) * ${Math.max(0.03, val / maxVal).toFixed(4)})`;
+    btn.classList.toggle('in-k', i < state.k);
+    // fixed ticks at λ1, 5, 10, 15, 20; the current K gets a tick too unless it would touch one of them
+    const tick = (j) => j === 0 || (j + 1) % 5 === 0;
+    const labelled = tick(i) || (i + 1 === state.k && !tick(i - 1) && !tick(i + 1));
+    idx.textContent = labelled ? `${i === 0 ? 'λ' : ''}${i + 1}` : '';
+    idx.classList.toggle('is-k', i + 1 === state.k);
     btn.title = `λ${i + 1} = ${val.toFixed(4)}`;
-    btn.setAttribute('aria-label', `Set K = ${Math.max(2, Math.min(6, i + 1))}, λ${i + 1} = ${val.toFixed(3)}`);
+    btn.setAttribute('aria-label', `K = ${i + 1}, λ${i + 1} = ${val.toFixed(3)}`);
+  }
 
-    const fill = document.createElement('span');
-    fill.className = 'fil-bar';
-    fill.style.height = `${pct}%`;
+  const showGap = khat !== null && khat < count;
+  specGapLine.classList.toggle('hidden', !showGap);
+  if (showGap) {
+    specGapLine.style.left = `${(khat / count) * 100}%`;
+    specGapLabel.textContent = dict.gapLabel;
+  }
+}
 
-    const idx = document.createElement('span');
-    idx.className = 'fil-idx';
-    idx.textContent = String(i + 1);
+// ───────── ARI count-up (ease-out quart, like the slides' <Count>) ─────────
+const fmtAri = (v) => (v === null || Number.isNaN(v) ? '—' : (Math.abs(v) < 0.005 ? 0 : v).toFixed(2));
+const ariAnim = { mode: null, target: undefined, shown: null, raf: 0 };
 
-    btn.appendChild(fill);
-    btn.appendChild(idx);
-    btn.addEventListener('click', () => {
-      const nextK = Math.max(2, Math.min(6, i + 1));
-      kSlider.value = String(nextK);
-      updateState({ k: nextK });
-      refreshAll();
-    });
-    spectrumBarsEl.appendChild(btn);
+function showAri(target, mode) {
+  const modeChanged = mode !== ariAnim.mode;
+  if (!modeChanged && target === ariAnim.target) return;
+  ariAnim.mode = mode;
+  ariAnim.target = target;
+  cancelAnimationFrame(ariAnim.raf);
+  if (target === null || Number.isNaN(target)) {
+    ariAnim.shown = null;
+    ariPrimaryEl.textContent = '—';
+    return;
+  }
+  const from = modeChanged || ariAnim.shown === null ? 0 : ariAnim.shown;
+  if (reducedMotion) {
+    ariAnim.shown = target;
+    ariPrimaryEl.textContent = fmtAri(target);
+    return;
+  }
+  const dur = modeChanged ? 1100 : 650;
+  const t0 = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    ariAnim.shown = from + (target - from) * (1 - (1 - p) ** 4);
+    ariPrimaryEl.textContent = fmtAri(ariAnim.shown);
+    if (p < 1) ariAnim.raf = requestAnimationFrame(step);
+  };
+  ariPrimaryEl.textContent = fmtAri(from);
+  ariAnim.raf = requestAnimationFrame(step);
+}
+
+function setHeadline(st) {
+  if (st.headParts) {
+    headPrefixEl.replaceChildren(
+      ...st.headParts.map((part) => {
+        const span = document.createElement('span');
+        span.textContent = part.text;
+        if (part.tone) span.className = `glow-em tone-${part.tone}`;
+        return span;
+      }),
+    );
+    headEmEl.textContent = '';
+    headEmEl.hidden = true;
+  } else {
+    headPrefixEl.textContent = st.headPrefix;
+    headEmEl.textContent = st.headEm;
+    headEmEl.hidden = false;
   }
 }
 
@@ -334,6 +457,9 @@ function syncDisplayControls(dict) {
   displayMetaEl.textContent = `${profile.frameW}×${profile.frameH} · ${profile.ratioKey} ${devNames[profile.device]} (${orientLabel}) · ${Math.round(profile.effectiveScale * 100)}%`;
 }
 
+const canPaintNow = () => (state.stage !== 2 && state.stage !== 3) || state.dataset.points.length < state.k + 2;
+const isFull = () => state.dataset.points.length >= MAX_POINTS;
+
 function syncUI() {
   const dict = I18N[state.lang];
   const st = dict.stages[state.stage];
@@ -352,8 +478,7 @@ function syncUI() {
 
   // Editorial stage copy
   stageKickerEl.textContent = st.kicker;
-  headPrefixEl.textContent = st.headPrefix;
-  headEmEl.textContent = st.headEm;
+  setHeadline(st);
   stageFormulaEl.textContent = state.stage === 1 && state.affinity === 'knn' ? st.formulaKnn : st.formula;
   stageDescEl.textContent = state.stage === 3 && state.variant !== 'njw' ? st.nonNjwNote : st.desc;
 
@@ -386,6 +511,8 @@ function syncUI() {
   document.getElementById('lblControls').textContent = dict.controlsLabel;
   document.getElementById('lblNoise').textContent = dict.noise;
   document.getElementById('lblSamples').textContent = dict.samples;
+  document.getElementById('lblBrushR').textContent = dict.brushRadius;
+  document.getElementById('lblBrushN').textContent = dict.brushCount;
   document.getElementById('toolObserve').textContent = dict.modeObserve;
   document.getElementById('toolPaint').textContent = dict.modePaint;
   resetBtn.textContent = dict.reset;
@@ -424,19 +551,22 @@ function syncUI() {
   kVal.textContent = String(state.k);
   sigmaRow.classList.toggle('hidden', state.affinity !== 'rbf');
   knnRow.classList.toggle('hidden', state.affinity !== 'knn');
+  brushRowEl.classList.toggle('hidden', state.tool !== 'paint');
+  brushRVal.textContent = state.brushRadius.toFixed(2);
+  brushNVal.textContent = String(state.brushCount);
 
   // Hero ARI metrics
-  const fmtAri = (v) => (v === null || Number.isNaN(v) ? '—' : v.toFixed(2));
   const showKmPrimary = state.colorMode === 'kmeans';
   const mainAri = showKmPrimary ? state.ariKmeans : state.ariSpectral;
   const altAri = showKmPrimary ? state.ariSpectral : state.ariKmeans;
   const altName = showKmPrimary ? dict.vsSpec : dict.vsKm;
   const compCount = state.result ? state.result.components : '—';
-  const timeText = state.result ? `${state.solveMs} ms` : '—';
+  const timeText = state.solving ? dict.solving : state.result ? `${state.solveMs} ms` : '—';
 
   lblAriMainEl.textContent = `${dict.ariLabel} · ${(showKmPrimary ? dict.vsKm : dict.vsSpec).toUpperCase()}`;
-  ariPrimaryEl.textContent = fmtAri(mainAri);
+  showAri(mainAri, state.colorMode);
   ariSecondaryLineEl.textContent = `vs ${altName} ${fmtAri(altAri)} · ${compCount} ${dict.compUnit} · ${timeText}`;
+  heroMetricEl.classList.toggle('is-solving', state.solving);
 
   ariPrimaryEl.classList.remove('warn', 'neutral');
   if (mainAri === null) ariPrimaryEl.classList.add('neutral');
@@ -444,15 +574,14 @@ function syncUI() {
 
   // Canvas cursor & contextual hint
   const isEmbedStage = state.stage === 2 || state.stage === 3;
-  const canPaintHere = !isEmbedStage || state.dataset.points.length < state.k + 2;
-  const isPaint = state.tool === 'paint' && canPaintHere;
+  const isPaint = state.tool === 'paint' && canPaintNow();
   fieldCanvas.classList.toggle('paint-mode', isPaint);
   const is3D = isEmbedStage && state.k >= 3;
   if (state.dataset.points.length < state.k + 2) {
     canvasHintEl.textContent = dict.emptyCanvasHint;
     canvasHintEl.classList.remove('hidden');
   } else if (isPaint) {
-    canvasHintEl.textContent = dict.paintHint;
+    canvasHintEl.textContent = isFull() ? dict.maxPointsHint : dict.paintHint;
     canvasHintEl.classList.remove('hidden');
   } else if (is3D) {
     canvasHintEl.textContent = dict.orbitHint;
@@ -465,13 +594,14 @@ function syncUI() {
 }
 
 function pushSceneToRenderer() {
+  const fresh = isFresh();
   renderer.setScene({
     stage: state.stage,
     points: state.dataset.points,
     labels: activeLabelsForScene(),
-    W: state.result ? state.result.W : null,
-    U: state.result ? state.result.U : null,
-    T: state.result ? state.result.T : null,
+    edges: fresh ? state.result.edges : null,
+    U: fresh ? state.result.U : null,
+    T: fresh ? state.result.T : null,
     k: state.k,
     variant: state.variant,
     hudHidden: state.hudHidden,
@@ -480,7 +610,7 @@ function pushSceneToRenderer() {
 }
 
 function refreshAll() {
-  computeModel();
+  requestSolve();
   syncUI();
   pushSceneToRenderer();
 }
@@ -578,9 +708,8 @@ document.getElementById('presetGrid').addEventListener('click', (e) => {
   sigmaSlider.value = String(ds.suggestedSigma);
   knnSlider.value = String(ds.suggestedKnn);
   kSlider.value = String(ds.defaultK);
-  updateState({
+  setDataset(ds, {
     preset,
-    dataset: ds,
     sigma: ds.suggestedSigma,
     nNeighbors: ds.suggestedKnn,
     k: ds.defaultK,
@@ -591,35 +720,52 @@ document.getElementById('presetGrid').addEventListener('click', (e) => {
 
 noiseSlider.addEventListener('input', () => {
   const noise = Number(noiseSlider.value);
-  const ds =
-    state.preset === 'custom'
-      ? state.dataset
-      : generatePreset(state.preset, state.nSamples, noise, state.seed);
-  updateState({ noise, dataset: ds });
+  if (state.preset === 'custom') {
+    updateState({ noise });
+    syncUI();
+    return;
+  }
+  setDataset(generatePreset(state.preset, state.nSamples, noise, state.seed), { noise });
   refreshAll();
 });
 
 samplesSlider.addEventListener('input', () => {
   const nSamples = Number(samplesSlider.value);
-  const ds =
-    state.preset === 'custom'
-      ? state.dataset
-      : generatePreset(state.preset, nSamples, state.noise, state.seed);
-  updateState({ nSamples, dataset: ds });
+  if (state.preset === 'custom') {
+    updateState({ nSamples });
+    syncUI();
+    return;
+  }
+  setDataset(generatePreset(state.preset, nSamples, state.noise, state.seed), { nSamples });
   refreshAll();
 });
 
+function setTool(tool) {
+  updateState({ tool });
+  if (tool !== 'paint') renderer.setBrush(0, 0, state.brushRadius, false);
+  syncUI();
+}
+
 document.querySelectorAll('[data-tool]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    updateState({ tool: btn.dataset.tool });
-    syncUI();
-  });
+  btn.addEventListener('click', () => setTool(btn.dataset.tool));
 });
 
 resetBtn.addEventListener('click', () => {
-  const ds = generatePreset(state.preset, state.nSamples, state.noise, state.seed);
-  updateState({ dataset: ds });
+  setDataset(generatePreset(state.preset, state.nSamples, state.noise, state.seed));
   refreshAll();
+});
+
+function setBrushRadius(r) {
+  const brushRadius = clampBrushR(r);
+  brushRSlider.value = String(brushRadius);
+  updateState({ brushRadius });
+  if (hover.active) renderer.setBrush(hover.x, hover.y, brushRadius, true, isFull());
+  syncUI();
+}
+brushRSlider.addEventListener('input', () => setBrushRadius(Number(brushRSlider.value)));
+brushNSlider.addEventListener('input', () => {
+  updateState({ brushCount: Number(brushNSlider.value) });
+  syncUI();
 });
 
 document.querySelectorAll('[data-variant]').forEach((btn) => {
@@ -647,13 +793,13 @@ knnSlider.addEventListener('input', () => {
 });
 
 kSlider.addEventListener('input', () => {
-  updateState({ k: Number(kSlider.value) });
+  updateState({ k: clampK(Number(kSlider.value)) });
   refreshAll();
 });
 
 autoKBtn.addEventListener('click', () => {
   if (!state.result) return;
-  const nextK = Math.max(2, Math.min(6, state.result.khat));
+  const nextK = clampK(state.result.khat);
   kSlider.value = String(nextK);
   updateState({ k: nextK });
   refreshAll();
@@ -667,40 +813,60 @@ document.querySelectorAll('[data-color]').forEach((btn) => {
   });
 });
 
-// Canvas pointer interactions: Paint points or Orbit 3D sphere
+// ───────── Canvas: brush (each dab drops a round cluster) or 3D orbit ─────────
 let pointerDown = false;
 let lastPointer = { x: 0, y: 0 };
-let lastPaintTime = 0;
+let stroke = null; // { label, x, y } of the last dab, in data units
+const hover = { active: false, x: 0, y: 0 };
 
-function dropPointsAt(clientX, clientY, sprayCount = 3) {
-  if (state.dataset.points.length >= MAX_POINTS) return;
+const wantsPaint = (e) => (state.tool === 'paint' || e.shiftKey) && canPaintNow();
+
+/** Next free true label: every stroke is its own ground-truth cluster, so ARI stays meaningful. */
+function nextStrokeLabel() {
+  let maxLabel = -1;
+  for (const l of state.dataset.labels) if (l > maxLabel) maxLabel = l;
+  return maxLabel + 1;
+}
+
+function dabAt(clientX, clientY, label) {
+  const room = MAX_POINTS - state.dataset.points.length;
+  if (room <= 0) return;
   const [cx, cy] = renderer.screenToDataCoords(clientX, clientY);
+  const R = state.brushRadius;
   const batch = [];
-  for (let i = 0; i < sprayCount; i++) {
-    if (state.dataset.points.length + batch.length >= MAX_POINTS) break;
-    const jx = (Math.random() - 0.5) * 0.06;
-    const jy = (Math.random() - 0.5) * 0.06;
+  for (let i = 0; i < Math.min(room, state.brushCount); i++) {
+    const rr = R * Math.sqrt(Math.random()); // uniform over the disc
+    const th = Math.random() * Math.PI * 2;
     batch.push([
-      Math.max(-0.96, Math.min(0.96, cx + jx)),
-      Math.max(-0.96, Math.min(0.96, cy + jy)),
+      Math.max(-0.98, Math.min(0.98, cx + rr * Math.cos(th))),
+      Math.max(-0.98, Math.min(0.98, cy + rr * Math.sin(th))),
     ]);
   }
-  if (batch.length === 0) return;
-  const nextDataset = appendCustomPoints(state.dataset, batch, -1);
-  updateState({ dataset: nextDataset });
+  setDataset(appendCustomPoints(state.dataset, batch, label));
+  stroke = { label, x: cx, y: cy };
   refreshAll();
+}
+
+function updateBrushPreview(e) {
+  const show = wantsPaint(e) && (e.pointerType === 'mouse' || pointerDown);
+  hover.active = show;
+  hover.x = e.clientX;
+  hover.y = e.clientY;
+  renderer.setBrush(e.clientX, e.clientY, state.brushRadius, show, isFull());
 }
 
 fieldCanvas.addEventListener('pointerdown', (e) => {
   pointerDown = true;
   lastPointer = { x: e.clientX, y: e.clientY };
-  fieldCanvas.setPointerCapture(e.pointerId);
+  try {
+    fieldCanvas.setPointerCapture(e.pointerId);
+  } catch {
+    // capture is a nicety (drags that leave the canvas); never let it block a dab
+  }
 
-  const shouldPaint = state.tool === 'paint' || e.shiftKey;
-  const canPaintHere = (state.stage !== 2 && state.stage !== 3) || state.dataset.points.length < state.k + 2;
-  if (shouldPaint && canPaintHere) {
-    lastPaintTime = performance.now();
-    dropPointsAt(e.clientX, e.clientY, 4);
+  if (wantsPaint(e)) {
+    updateBrushPreview(e);
+    dabAt(e.clientX, e.clientY, nextStrokeLabel());
   } else {
     renderer.setOrbiting(true);
     fieldCanvas.classList.add('dragging');
@@ -708,31 +874,42 @@ fieldCanvas.addEventListener('pointerdown', (e) => {
 });
 
 fieldCanvas.addEventListener('pointermove', (e) => {
+  updateBrushPreview(e);
   if (!pointerDown) return;
   const dx = e.clientX - lastPointer.x;
   const dy = e.clientY - lastPointer.y;
   lastPointer = { x: e.clientX, y: e.clientY };
 
-  const shouldPaint = state.tool === 'paint' || e.shiftKey;
-  const canPaintHere = (state.stage !== 2 && state.stage !== 3) || state.dataset.points.length < state.k + 2;
-  if (shouldPaint && canPaintHere) {
-    const now = performance.now();
-    if (now - lastPaintTime > 70) {
-      lastPaintTime = now;
-      dropPointsAt(e.clientX, e.clientY, 2);
+  if (wantsPaint(e)) {
+    if (!stroke) {
+      dabAt(e.clientX, e.clientY, nextStrokeLabel());
+      return;
     }
+    // dragging lays dabs about one radius apart, all in the same cluster
+    const [px, py] = renderer.screenToDataCoords(e.clientX, e.clientY);
+    if (Math.hypot(px - stroke.x, py - stroke.y) >= state.brushRadius * 0.9) dabAt(e.clientX, e.clientY, stroke.label);
   } else {
     renderer.addOrbitDelta(dx, dy);
   }
 });
 
-function endPointer() {
+function endPointer(e) {
   pointerDown = false;
+  stroke = null;
   renderer.setOrbiting(false);
   fieldCanvas.classList.remove('dragging');
+  if (e.pointerType !== 'mouse') {
+    hover.active = false;
+    renderer.setBrush(e.clientX, e.clientY, state.brushRadius, false);
+  }
 }
 fieldCanvas.addEventListener('pointerup', endPointer);
 fieldCanvas.addEventListener('pointercancel', endPointer);
+fieldCanvas.addEventListener('pointerleave', (e) => {
+  if (pointerDown) return;
+  hover.active = false;
+  renderer.setBrush(e.clientX, e.clientY, state.brushRadius, false);
+});
 
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
@@ -755,12 +932,15 @@ window.addEventListener('keydown', (e) => {
     setHudScale(state.hudScale + HUD_SCALE_STEP);
   } else if (e.key === '0') {
     setHudScale(HUD_SCALE_DEFAULT);
+  } else if (e.key === '[') {
+    setBrushRadius(state.brushRadius - 0.01);
+  } else if (e.key === ']') {
+    setBrushRadius(state.brushRadius + 0.01);
   } else if (e.key === 'Escape' && state.displayOpen) {
     updateState({ displayOpen: false });
     syncUI();
   } else if (e.key.toLowerCase() === 'b') {
-    updateState({ tool: state.tool === 'paint' ? 'observe' : 'paint' });
-    syncUI();
+    setTool(state.tool === 'paint' ? 'observe' : 'paint');
   } else if (e.key.toLowerCase() === 'h') {
     toggleHud();
   } else if (e.key.toLowerCase() === 'l') {

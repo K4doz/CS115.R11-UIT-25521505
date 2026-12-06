@@ -25,6 +25,7 @@
 
 - **Topic**: Spectral Clustering
 - **Primary Reference**: U. von Luxburg, *A Tutorial on Spectral Clustering*, Statistics and Computing 17(4), 2007
+- **Live Demo**: https://cs-115-final-project-demo.vercel.app
 - **Student**:
 
 | No. | Student ID | Full Name | GitHub |

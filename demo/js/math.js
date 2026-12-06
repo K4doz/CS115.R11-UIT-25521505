@@ -302,6 +302,241 @@ export function eighSymmetric(A) {
   return { eigenvalues, eigenvectors };
 }
 
+// ── Partial eigensolver: only the m smallest eigenpairs ──
+// Dense tred2/tql2 is O(n³) (~3 s at n = 1000 in the browser). The demo needs at most SPECTRUM_SIZE pairs,
+// so above DENSE_MAX_N it uses Lanczos with full reorthogonalization instead (O(n²) per step).
+export const SPECTRUM_SIZE = 20;
+const DENSE_MAX_N = 300;
+const MAX_VERIFY_ROUNDS = 6;
+
+const dot = (a, b) => {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+  return s;
+};
+const axpy = (alpha, x, y) => {
+  for (let i = 0; i < y.length; i++) y[i] += alpha * x[i];
+};
+
+function orthogonalize(w, basis) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const v of basis) axpy(-dot(v, w), v, w);
+  }
+}
+
+function randomUnitOrthogonal(n, basis, rng) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const q = new Float64Array(n);
+    for (let i = 0; i < n; i++) q[i] = rng() - 0.5;
+    orthogonalize(q, basis);
+    const nrm = Math.sqrt(dot(q, q));
+    if (nrm > 1e-8) {
+      for (let i = 0; i < n; i++) q[i] /= nrm;
+      return q;
+    }
+  }
+  return null;
+}
+
+function tridiagRitz(alpha, beta) {
+  const m = alpha.length;
+  const T = Array.from({ length: m }, () => new Array(m).fill(0));
+  for (let i = 0; i < m; i++) {
+    T[i][i] = alpha[i];
+    if (i + 1 < m) {
+      T[i][i + 1] = beta[i];
+      T[i + 1][i] = beta[i];
+    }
+  }
+  return eighSymmetric(T);
+}
+
+/**
+ * Lanczos for the `want` smallest eigenpairs of A restricted to the complement of `locked`.
+ * Returns null if it has not converged within LANCZOS_MAX_STEPS (caller falls back to dense).
+ * An invariant Krylov space ends the run early; eigenvalues it could not reach are what the
+ * caller's verification pass looks for.
+ */
+const LANCZOS_MAX_STEPS = 420;
+
+function lanczosSmallest(matvec, n, want, locked, rng, tol) {
+  const Q = [];
+  const alpha = [];
+  const beta = [];
+  const space = n - locked.length;
+  let q = randomUnitOrthogonal(n, locked, rng);
+  if (!q || space < 1) return [];
+  const w = new Float64Array(n);
+  let nextCheck = Math.max(want + 6, 16);
+  let converged = false;
+
+  for (let j = 0; j < Math.min(space, LANCZOS_MAX_STEPS); j++) {
+    Q.push(q);
+    matvec(q, w);
+    const a = dot(q, w);
+    axpy(-a, q, w);
+    if (j > 0) axpy(-beta[j - 1], Q[j - 1], w);
+    orthogonalize(w, locked);
+    orthogonalize(w, Q);
+    alpha.push(a);
+    const b = Math.sqrt(dot(w, w));
+    if (j + 1 === space) {
+      converged = true; // the whole complement is spanned: Ritz pairs are exact
+      break;
+    }
+
+    if (b <= tol) {
+      if (j + 1 >= want) {
+        converged = true;
+        break;
+      }
+      q = randomUnitOrthogonal(n, locked.concat(Q), rng);
+      if (!q) {
+        converged = true;
+        break;
+      }
+      beta.push(0);
+      continue;
+    }
+    // Ritz checks cost O(j³), so space them geometrically
+    if (j + 1 >= nextCheck) {
+      nextCheck = Math.ceil((j + 1) * 1.3);
+      const { eigenvectors: S } = tridiagRitz(alpha, beta);
+      let ok = true;
+      for (let i = 0; i < want && ok; i++) ok = Math.abs(b * S[j][i]) <= tol;
+      if (ok) {
+        converged = true;
+        break;
+      }
+    }
+    beta.push(b);
+    q = Float64Array.from(w, (v) => v / b);
+  }
+  if (!converged) return null;
+
+  const { eigenvalues: theta, eigenvectors: S } = tridiagRitz(alpha, beta.slice(0, alpha.length - 1));
+  const out = [];
+  for (let i = 0; i < Math.min(want, theta.length); i++) {
+    const y = new Float64Array(n);
+    for (let j = 0; j < Q.length; j++) axpy(S[j][i], Q[j], y);
+    const nrm = Math.sqrt(dot(y, y));
+    for (let r = 0; r < n; r++) y[r] /= nrm;
+    out.push({ value: theta[i], vector: y });
+  }
+  return out;
+}
+
+/**
+ * The m smallest eigenpairs of symmetric L (ascending). `nullVectors` are known exact eigenvectors
+ * with eigenvalue 0 (one per connected component); they are locked so Lanczos never has to find
+ * a repeated zero. A verification run in the remaining complement catches any other repeated
+ * eigenvalue a single Krylov sequence would miss; if that keeps happening, fall back to the dense solver.
+ */
+export function smallestEigenpairs(L, m, nullVectors = [], seed = 42) {
+  const n = L.length;
+  const want = Math.min(m, n);
+  const denseResult = () => {
+    const { eigenvalues, eigenvectors } = eighSymmetric(L);
+    return { eigenvalues: eigenvalues.slice(0, want), eigenvectors: eigenvectors.map((row) => row.slice(0, want)) };
+  };
+  if (n <= DENSE_MAX_N) return denseResult();
+
+  const matvec = (x, y) => {
+    for (let i = 0; i < n; i++) {
+      const row = L[i];
+      let s = 0;
+      for (let j = 0; j < n; j++) s += row[j] * x[j];
+      y[i] = s;
+    }
+  };
+  let anorm = 0;
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 0; j < n; j++) s += Math.abs(L[i][j]);
+    anorm = Math.max(anorm, s);
+  }
+  const tol = 1e-9 * Math.max(1, anorm);
+  const rng = createRng((seed ^ 0x9e3779b9) >>> 0);
+
+  const tmp = new Float64Array(n);
+  let pairs = nullVectors.slice(0, want).map((v) => {
+    matvec(v, tmp);
+    return { value: Math.max(0, dot(v, tmp)), vector: v };
+  });
+  const byValue = (a, b) => a.value - b.value;
+  if (pairs.length < want) {
+    const found = lanczosSmallest(matvec, n, want - pairs.length, pairs.map((p) => p.vector), rng, tol);
+    if (!found) return denseResult();
+    pairs = pairs.concat(found).sort(byValue);
+  }
+
+  // Verification: the smallest eigenvalue left in the complement must not lie below the m-th found one.
+  let verified = pairs.length >= n;
+  for (let round = 0; round < MAX_VERIFY_ROUNDS && !verified; round++) {
+    const top = pairs[pairs.length - 1].value;
+    const extra = lanczosSmallest(matvec, n, 1, pairs.map((p) => p.vector), rng, tol);
+    if (!extra) return denseResult();
+    const missed = extra.filter((p) => p.value < top - 10 * tol);
+    if (missed.length === 0) {
+      verified = true;
+    } else {
+      pairs = pairs.concat(missed).sort(byValue).slice(0, want);
+    }
+  }
+  if (!verified || pairs.length < want) return denseResult();
+
+  return {
+    eigenvalues: pairs.map((p) => (Math.abs(p.value) < 1e-14 ? 0 : p.value)),
+    eigenvectors: Array.from({ length: n }, (_, row) => pairs.map((p) => p.vector[row])),
+  };
+}
+
+/** Component id per vertex (edges are entries > eps) and the number of components. */
+export function componentLabels(W, eps = 1e-9) {
+  const n = W.length;
+  const labels = new Int32Array(n).fill(-1);
+  const queue = new Int32Array(n);
+  let count = 0;
+  for (let start = 0; start < n; start++) {
+    if (labels[start] >= 0) continue;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start;
+    labels[start] = count;
+    while (head < tail) {
+      const u = queue[head++];
+      const row = W[u];
+      for (let v = 0; v < n; v++) {
+        if (labels[v] < 0 && row[v] > eps) {
+          labels[v] = count;
+          queue[tail++] = v;
+        }
+      }
+    }
+    count++;
+  }
+  return { labels, count };
+}
+
+/** Exact null vectors of L (unnormalized: 1_C) or L_sym (D^{1/2} 1_C), one per exactly-disconnected component. */
+function laplacianNullVectors(W, kind) {
+  const n = W.length;
+  const { labels, count } = componentLabels(W, 0);
+  const d = kind === 'sym' ? rowDegrees(W) : null;
+  const vecs = Array.from({ length: count }, () => new Float64Array(n));
+  for (let i = 0; i < n; i++) vecs[labels[i]][i] = d ? Math.sqrt(d[i]) : 1;
+  for (const v of vecs) {
+    const nrm = Math.sqrt(dot(v, v));
+    for (let i = 0; i < n; i++) v[i] /= nrm;
+  }
+  return vecs;
+}
+
+function bottomEigs(W, kind, k) {
+  const L = laplacian(W, kind);
+  return smallestEigenpairs(L, Math.max(k, SPECTRUM_SIZE), laplacianNullVectors(W, kind));
+}
+
 export function spectralEmbedding(W, k, variant = 'njw') {
   const n = W.length;
   if (!Number.isInteger(k) || k < 1 || k > n) {
@@ -309,14 +544,14 @@ export function spectralEmbedding(W, k, variant = 'njw') {
   }
 
   if (variant === 'unnormalized') {
-    const { eigenvalues, eigenvectors } = eighSymmetric(laplacian(W, 'unnormalized'));
+    const { eigenvalues, eigenvectors } = bottomEigs(W, 'unnormalized', k);
     const U = eigenvectors.map((row) => row.slice(0, k));
     const T = U.map((row) => row.slice());
     return { U, T, eigenvalues };
   }
 
   if (variant === 'njw') {
-    const { eigenvalues, eigenvectors } = eighSymmetric(laplacian(W, 'sym'));
+    const { eigenvalues, eigenvectors } = bottomEigs(W, 'sym', k);
     const U = eigenvectors.map((row) => row.slice(0, k));
     const T = U.map((row) => {
       const norm = Math.hypot(...row);
@@ -327,7 +562,7 @@ export function spectralEmbedding(W, k, variant = 'njw') {
 
   if (variant === 'shi_malik') {
     const d = rowDegrees(W);
-    const { eigenvalues, eigenvectors } = eighSymmetric(laplacian(W, 'sym'));
+    const { eigenvalues, eigenvectors } = bottomEigs(W, 'sym', k);
     const U = eigenvectors.map((row, i) => {
       const invSqrtD = 1 / Math.sqrt(d[i]);
       return row.slice(0, k).map((v) => v * invSqrtD);
@@ -364,30 +599,7 @@ export function eigengapK(eigenvalues, kMax = 10) {
 }
 
 export function countConnectedComponents(W, eps = 1e-9) {
-  const n = W.length;
-  const visited = new Uint8Array(n);
-  let components = 0;
-  const queue = new Int32Array(n);
-
-  for (let start = 0; start < n; start++) {
-    if (visited[start]) continue;
-    components++;
-    let head = 0;
-    let tail = 0;
-    queue[tail++] = start;
-    visited[start] = 1;
-    while (head < tail) {
-      const u = queue[head++];
-      const row = W[u];
-      for (let v = 0; v < n; v++) {
-        if (!visited[v] && row[v] > eps) {
-          visited[v] = 1;
-          queue[tail++] = v;
-        }
-      }
-    }
-  }
-  return components;
+  return componentLabels(W, eps).count;
 }
 
 function runSingleKMeans(X, k, rng) {

@@ -16,6 +16,7 @@ import mincutImg from './assets/mincut.png';
 import claudeLogo from './assets/logos/claude.svg';
 import geminiLogo from './assets/logos/gemini.svg';
 import repoQr from '@assets/Repo_qrcode_static.png';
+import demoQr from '@assets/Demo_qrcode_static.png';
 import scenesJson from './assets/scenes.json';
 
 // Data: code/experiments/07_slide_scenes.py (scenes.json); formulas: KaTeX -> MathML, rendered natively (math.json).
@@ -2867,6 +2868,37 @@ const Advisors: Page = () => (
   </Shell>
 );
 
+const Demo: Page = () => (
+  <Shell section="Demo · Try it yourself">
+    <Left width={900} top={230}>
+      <Kicker>Scan to try it yourself</Kicker>
+      <Title>
+        Spectral clustering <span style={{ whiteSpace: 'nowrap' }}><Em>in your browser</Em></span>
+      </Title>
+      <Body>Switch datasets, σ, the number of neighbours and K; paint your own clusters with a brush; step through X → W → U → T → labels next to the eigenvalue spectrum. The algorithm is reimplemented in JavaScript and runs on your own device.</Body>
+      <Note style={{ marginTop: 48 }}>cs-115-final-project-demo.vercel.app</Note>
+    </Left>
+    <div
+      className="pop"
+      style={{
+        position: 'absolute',
+        left: 1180,
+        top: 250,
+        width: 560,
+        height: 560,
+        padding: 12,
+        boxSizing: 'border-box',
+        background: '#ece9e4',
+        borderRadius: 28,
+        boxShadow: `0 40px 80px -40px rgba(0,0,0,0.9), 0 0 60px ${c.blue}40`,
+        ...delay(0.6),
+      }}
+    >
+      <img src={demoQr} alt="QR code to the interactive web demo" style={{ width: '100%', height: '100%', display: 'block' }} />
+    </div>
+  </Shell>
+);
+
 const Repo: Page = () => (
   <Shell section="Source code · Report">
     <Left width={900} top={230}>
@@ -2957,6 +2989,7 @@ export default [
   MainSource,
   References,
   Advisors,
+  Demo,
   Repo,
   Thanks,
 ] satisfies Page[];
@@ -3052,8 +3085,10 @@ For large data, the k-NN graph is sparse, and Lanczos (eigsh) computes only the 
   `These are the papers behind each part: Hagen–Kahng for RatioCut, Shi–Malik for Ncut, Ng–Jordan–Weiss for the algorithm, Meilă–Shi for the random-walk view, Stoer–Wagner for MinCut.`,
   // 34 Advisors
   `A quick thank-you to two unpaid advisors. Keep it light, a few seconds.`,
-  // 35 Repo
+  // 35 Demo
+  `Before the end: there is an interactive demo. Scan this code on your phone to pick a dataset, drag σ, change K, or paint your own clusters with the brush, and watch how spectral clustering and K-means split them differently. Everything runs in the browser.`,
+  // 36 Repo
   `Everything is on GitHub: both reports, the code with tests, the scripts that reproduce every figure, and these slides.`,
-  // 36 Thanks
+  // 37 Thanks
   `Thank you for listening. I am happy to take questions.`,
 ];

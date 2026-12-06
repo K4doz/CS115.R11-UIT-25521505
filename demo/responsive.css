@@ -50,6 +50,7 @@
 }
 
 .display-popover {
+  --s: 1; /* the popover holds the HUD-scale slider: scaling it would move the slider under the cursor */
   position: absolute;
   top: calc(60px * var(--s));
   right: calc(52px * var(--s));
@@ -111,7 +112,7 @@
 
 /* ───────── Layout Profile: 21:9 Ultrawide Desktop ───────── */
 .stage[data-layout="split-wide"] .top-spine {
-  padding: calc(32px * var(--s)) clamp(64px, 5.5%, 130px) 0;
+  padding: 32px clamp(64px, 5.5%, 130px) 0;
 }
 
 .stage[data-layout="split-wide"] .editorial-col {
@@ -130,7 +131,7 @@
 
 /* ───────── Layout Profile: 4:3 Desktop & Projector ───────── */
 .stage[data-layout="split-4x3"] .top-spine {
-  padding: calc(22px * var(--s)) calc(28px * var(--s)) 0;
+  padding: 22px 28px 0 calc(28px * var(--s));
   gap: calc(14px * var(--s));
 }
 
@@ -154,11 +155,11 @@
 
 .stage[data-layout="split-4x3"] .spectrum-block {
   right: calc(28px * var(--s));
-  width: min(calc(198px * var(--s)), 28%);
+  width: min(calc(250px * var(--s)), 30%);
 }
 
 .stage[data-layout="split-4x3"] .display-popover {
-  right: calc(28px * var(--s));
+  right: 28px;
 }
 
 /* ───────── Layout Profile: Compact Landscape (19.5:9 / 16:9 Phone & Small Tablet) ───────── */
@@ -208,11 +209,11 @@
 .stage[data-layout="split-compact"] .spectrum-block {
   right: max(16px, env(safe-area-inset-right));
   bottom: max(10px, env(safe-area-inset-bottom));
-  width: calc(168px * var(--s));
+  width: calc(210px * var(--s));
 }
 
 .stage[data-layout="split-compact"] .spec-filaments {
-  height: calc(34px * var(--s));
+  height: calc(46px * var(--s));
 }
 
 .stage[data-layout="split-compact"] .display-popover {
@@ -299,12 +300,11 @@
   right: max(18px, env(safe-area-inset-right));
   bottom: auto;
   top: calc(96px * var(--s));
-  width: calc(134px * var(--s));
+  width: calc(170px * var(--s));
 }
 
 .stage[data-layout="stacked"] .spec-filaments {
-  height: calc(30px * var(--s));
-  gap: 4px;
+  height: calc(42px * var(--s));
 }
 
 .stage[data-layout="stacked"] .spec-hint {

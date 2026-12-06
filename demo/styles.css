@@ -63,7 +63,7 @@ body {
 }
 
 .field-canvas.paint-mode {
-  cursor: crosshair;
+  cursor: none; /* the brush ring drawn on the overlay is the cursor */
 }
 
 .field-canvas.dragging {
@@ -112,7 +112,8 @@ body {
   left: 0;
   right: 0;
   z-index: 20;
-  padding: calc(26px * var(--s)) calc(48px * var(--s)) 0;
+  /* top/right offsets are not scaled: the HUD-scale buttons live there and must not move when pressed */
+  padding: 26px 48px 0 calc(48px * var(--s));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -215,7 +216,10 @@ body {
 }
 
 .top-links {
+  --s: 1; /* the scale controls themselves never scale */
   pointer-events: auto;
+  align-self: flex-start;
+  padding-top: 4px;
   display: flex;
   align-items: center;
   gap: calc(9px * var(--s));
@@ -313,6 +317,17 @@ body {
   text-shadow: 0 0 24px rgba(143, 176, 255, 0.40);
 }
 
+/* Stage 05 headline: Spectral in blue, K-means in coral (same pairing as the slides) */
+.glow-em.tone-spec {
+  color: var(--blue);
+  text-shadow: 0 0 26px rgba(126, 166, 255, 0.55);
+}
+
+.glow-em.tone-km {
+  color: var(--red);
+  text-shadow: 0 0 26px rgba(255, 122, 89, 0.5);
+}
+
 .formula-line {
   margin-top: calc(9px * var(--s));
   font-size: calc(12px * var(--s));
@@ -391,6 +406,11 @@ body {
 .meta-sub {
   font-size: calc(11px * var(--s));
   color: var(--soft);
+  transition: opacity 0.2s;
+}
+
+.hero-metric.is-solving .meta-sub {
+  opacity: 0.6;
 }
 
 .underline-tabs {
@@ -666,7 +686,7 @@ input[type="range"]::-moz-range-thumb {
   right: calc(48px * var(--s));
   bottom: calc(22px * var(--s));
   z-index: 15;
-  width: calc(226px * var(--s));
+  width: calc(264px * var(--s));
 }
 
 .spec-head {
@@ -685,59 +705,97 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .spec-filaments {
+  --lab-h: calc(14px * var(--s));
+  position: relative;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: calc(7px * var(--s));
-  height: calc(52px * var(--s));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  padding-bottom: 6px;
+  height: calc(76px * var(--s));
+}
+
+/* baseline, like the slide's Spectrum axis */
+.spec-filaments::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--lab-h);
+  height: 1px;
+  background: var(--dim);
+  pointer-events: none;
 }
 
 .fil-col {
-  flex: 1;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
   appearance: none;
   border: none;
   background: transparent;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px;
   cursor: pointer;
 }
 
 .fil-bar {
-  width: 3px;
-  min-height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.22);
-  transition: height 0.3s var(--ease), background 0.2s, box-shadow 0.2s;
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: var(--lab-h);
+  max-height: calc(100% - var(--lab-h));
+  border-radius: 2px 2px 0 0;
+  background: rgba(205, 212, 228, 0.35);
+  transition: height 0.5s var(--ease), background 0.25s, box-shadow 0.25s, opacity 0.25s;
 }
 
 .fil-col.in-k .fil-bar {
   background: var(--blue);
-}
-
-.fil-col.is-gap .fil-bar {
-  background: var(--accent);
-  box-shadow: 0 0 14px rgba(143, 176, 255, 0.85);
+  box-shadow: 0 0 8px rgba(126, 166, 255, 0.67);
 }
 
 .fil-col:hover .fil-bar {
   background: var(--text);
+  box-shadow: 0 0 10px rgba(236, 233, 228, 0.5);
+}
+
+.spec-filaments.stale .fil-bar {
+  opacity: 0.55;
 }
 
 .fil-idx {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
   font-family: var(--font-mono);
   font-size: calc(9px * var(--s));
-  color: var(--dim);
+  line-height: var(--lab-h);
+  color: var(--muted);
+  white-space: nowrap;
 }
 
-.fil-col.is-gap .fil-idx {
+.fil-idx.is-k {
+  color: var(--blue);
+}
+
+/* eigengap marker between λ_k̂ and λ_k̂+1 */
+.spec-gapline {
+  position: absolute;
+  top: calc(10px * var(--s));
+  bottom: var(--lab-h);
+  width: 0;
+  border-left: 1px dashed rgba(143, 176, 255, 0.75);
+  pointer-events: none;
+  transition: left 0.45s var(--ease);
+}
+
+.spec-gaplabel {
+  position: absolute;
+  top: calc(-11px * var(--s));
+  left: 0;
+  transform: translateX(-50%);
+  font-size: calc(8.5px * var(--s));
+  letter-spacing: 0.08em;
   color: var(--accent);
+  text-shadow: 0 0 10px rgba(143, 176, 255, 0.7);
 }
 
 .spec-hint {

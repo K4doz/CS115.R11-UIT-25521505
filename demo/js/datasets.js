@@ -75,7 +75,7 @@ export function makeCircles(n = 180, noise = 0.04, seed = 42) {
     points,
     labels,
     defaultK: 2,
-    suggestedSigma: 0.14,
+    suggestedSigma: 0.1,
     suggestedKnn: 10,
     hasCustomPoints: false,
   };
@@ -155,8 +155,9 @@ export function makeSpirals(n = 200, noise = 0.03, seed = 42) {
     const u = idx / Math.max(1, count - 1);
     const radius = 0.1 + 0.68 * u;
     const theta = 2.6 * Math.PI * u + arm * Math.PI;
-    const x = Math.cos(theta) * radius + gauss() * noise * 0.7;
-    const y = Math.sin(theta) * radius + gauss() * noise * 0.7;
+    // arms are 0.26 apart radially; heavier noise makes them touch and no σ separates them
+    const x = Math.cos(theta) * radius + gauss() * noise * 0.4;
+    const y = Math.sin(theta) * radius + gauss() * noise * 0.4;
     points.push([x, y]);
     labels.push(arm);
   }
@@ -166,7 +167,7 @@ export function makeSpirals(n = 200, noise = 0.03, seed = 42) {
     points,
     labels,
     defaultK: 2,
-    suggestedSigma: 0.1,
+    suggestedSigma: 0.04,
     suggestedKnn: 8,
     hasCustomPoints: false,
   };

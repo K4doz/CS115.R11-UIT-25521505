@@ -12,9 +12,13 @@ import {
   spectralCluster,
   adjustedRandIndex,
   countConnectedComponents,
+  smallestEigenpairs,
+  SPECTRUM_SIZE,
 } from '../js/math.js';
+import { solveScene, topEdges } from '../js/solve.js';
 
 import {
+  generatePreset,
   makeMoons,
   makeCircles,
   makeBlobs,
@@ -225,4 +229,67 @@ test('dataset generators and appendCustomPoints preserve immutability', () => {
   assert.equal(aniso.points.length, originalLen);
   assert.equal(next.points.length, originalLen + 2);
   assert.equal(next.hasCustomPoints, true);
+});
+
+// Lanczos (n > 300) must agree with the dense solver, including the degenerate noise = 0 data
+// where eigenvalues repeat and a single Krylov sequence would miss copies.
+test('smallestEigenpairs (Lanczos) matches dense eighSymmetric on n > 300', () => {
+  const cases = [
+    ['moons', 0.06, 'rbf'],
+    ['circles', 0, 'rbf'],
+    ['blobs', 0, 'rbf'],
+    ['spirals', 0.06, 'knn'],
+  ];
+  for (const [id, noise, aff] of cases) {
+    const ds = generatePreset(id, 360, noise, 42);
+    const W = aff === 'knn' ? knnAffinity(ds.points, ds.suggestedKnn) : gaussianAffinity(ds.points, ds.suggestedSigma);
+    const L = laplacian(W, 'sym');
+    const dense = eighSymmetric(L);
+    const part = smallestEigenpairs(L, SPECTRUM_SIZE);
+    assert.equal(part.eigenvalues.length, SPECTRUM_SIZE);
+    for (let i = 0; i < SPECTRUM_SIZE; i++) {
+      assert.ok(approxEqual(part.eigenvalues[i], dense.eigenvalues[i], 1e-7), `${id}/${noise}: λ${i + 1} ${part.eigenvalues[i]} vs ${dense.eigenvalues[i]}`);
+    }
+    // eigenvectors: ||L v - λ v|| small and orthonormal columns
+    const n = L.length;
+    for (let c = 0; c < 4; c++) {
+      let res = 0;
+      for (let r = 0; r < n; r++) {
+        let s = 0;
+        for (let j = 0; j < n; j++) s += L[r][j] * part.eigenvectors[j][c];
+        res += (s - part.eigenvalues[c] * part.eigenvectors[r][c]) ** 2;
+      }
+      assert.ok(Math.sqrt(res) < 1e-6, `${id}: residual ${Math.sqrt(res)}`);
+    }
+  }
+});
+
+test('every preset separates at n = 400 with its default parameters', () => {
+  for (const id of ['moons', 'circles', 'blobs', 'aniso', 'spirals']) {
+    const ds = generatePreset(id, 400, 0.06, 42);
+    const res = spectralCluster(ds.points, { nClusters: ds.defaultK, sigma: ds.suggestedSigma });
+    assert.ok(adjustedRandIndex(ds.labels, res.labels) > 0.95, id);
+  }
+});
+
+test('solveScene handles K = 1 and K = 20 and returns at most SPECTRUM_SIZE eigenvalues', () => {
+  const ds = generatePreset('blobs', 500, 0.06, 42);
+  const base = { id: 1, version: 0, points: ds.points, labels: ds.labels, variant: 'njw', affinity: 'rbf', sigma: 0.22, nNeighbors: 10, seed: 42 };
+  const one = solveScene({ ...base, k: 1 });
+  assert.equal(one.errorKey, null);
+  assert.equal(new Set(one.labels).size, 1);
+  const twenty = solveScene({ ...base, k: 20 });
+  assert.equal(twenty.errorKey, null);
+  assert.equal(new Set(twenty.labels).size, 20);
+  assert.equal(twenty.eigenvalues.length, SPECTRUM_SIZE);
+  assert.equal(solveScene({ ...base, points: ds.points.slice(0, 5), labels: ds.labels.slice(0, 5), k: 4 }).errorKey, 'errNeedPoints');
+});
+
+test('topEdges caps the edge list and samples ties across the whole graph', () => {
+  const ds = generatePreset('moons', 1000, 0.06, 42);
+  const W = knnAffinity(ds.points, 10); // every weight is 1: all ties
+  const edges = topEdges(W, 2000);
+  assert.equal(edges.length, 2000);
+  const maxI = Math.max(...edges.map(([i]) => i));
+  assert.ok(maxI > 900, `ties must not be cut by index order (max i = ${maxI})`);
 });

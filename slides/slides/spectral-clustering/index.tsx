@@ -16,6 +16,7 @@ import mincutImg from './assets/mincut.png';
 import claudeLogo from './assets/logos/claude.svg';
 import geminiLogo from './assets/logos/gemini.svg';
 import repoQr from '@assets/Repo_qrcode_static.png';
+import demoQr from '@assets/Demo_qrcode_static.png';
 import scenesJson from './assets/scenes.json';
 
 // Data: code/experiments/07_slide_scenes.py (scenes.json); formulas: KaTeX -> MathML, rendered natively (math.json).
@@ -2867,6 +2868,37 @@ const Advisors: Page = () => (
   </Shell>
 );
 
+const Demo: Page = () => (
+  <Shell section="Demo · Tự tay thử">
+    <Left width={900} top={230}>
+      <Kicker>Quét để tự tay thử</Kicker>
+      <Title>
+        Spectral Clustering <span style={{ whiteSpace: 'nowrap' }}><Em>ngay trên trình duyệt</Em></span>
+      </Title>
+      <Body>Đổi bộ dữ liệu, σ, số láng giềng và số cụm K; tự vẽ cụm bằng cọ; đi qua từng bước X → W → U → T → nhãn cùng phổ trị riêng. Thuật toán viết lại bằng JavaScript và chạy ngay trên máy của các bạn.</Body>
+      <Note style={{ marginTop: 48 }}>cs-115-final-project-demo.vercel.app</Note>
+    </Left>
+    <div
+      className="pop"
+      style={{
+        position: 'absolute',
+        left: 1180,
+        top: 250,
+        width: 560,
+        height: 560,
+        padding: 12,
+        boxSizing: 'border-box',
+        background: '#ece9e4',
+        borderRadius: 28,
+        boxShadow: `0 40px 80px -40px rgba(0,0,0,0.9), 0 0 60px ${c.blue}40`,
+        ...delay(0.6),
+      }}
+    >
+      <img src={demoQr} alt="Mã QR tới website demo tương tác" style={{ width: '100%', height: '100%', display: 'block' }} />
+    </div>
+  </Shell>
+);
+
 const Repo: Page = () => (
   <Shell section="Mã nguồn · Báo cáo">
     <Left width={900} top={230}>
@@ -2957,6 +2989,7 @@ export default [
   MainSource,
   References,
   Advisors,
+  Demo,
   Repo,
   Thanks,
 ] satisfies Page[];
@@ -3021,6 +3054,7 @@ Ngoài ra sigma cục bộ, và thử phân đoạn ảnh.`,
 Meilă–Shi cho góc nhìn bước ngẫu nhiên, Zelnik-Manor–Perona cho sigma cục bộ.`,
   `Cuối cùng, cảm ơn hai cố vấn: Colody Caul, tức Claude Code, hỗ trợ cài đặt và làm slide; Jane Me Nile, tức Gemini, rà soát báo cáo ba vòng.
 Mọi sai sót còn lại là của em.`,
+  `Trước khi kết thúc, em có làm một bản demo tương tác. Mọi người quét mã này để mở trên điện thoại: chọn bộ dữ liệu, kéo σ, đổi số cụm K, hoặc tự vẽ cụm bằng cọ, rồi xem Spectral và K-means chia khác nhau thế nào.`,
   `Toàn bộ báo cáo, code và slide nằm trên GitHub. Mọi người quét mã này để xem và tự chạy lại các thí nghiệm.`,
   `Em cảm ơn cô và các bạn đã lắng nghe. Em sẵn sàng nhận câu hỏi.`,
 ];
