@@ -1759,7 +1759,8 @@ const Laplacian: Page = () => (
         nearly constant across heavy edges: <Em>smooth on the graph ⇔ small fᵀLf</Em>.
       </Body>
       <Body style={{ maxWidth: 1400 }}>
-        Consequence: <i>L</i> is symmetric positive semi-definite, with smallest eigenvalue 0 and eigenvector 𝟙.
+        <Em>Spectral theorem</Em>: <i>L</i> is real symmetric, so <i>L</i> = <i>U</i>Λ<i>U</i>ᵀ with <i>U</i> orthonormal
+        and all eigenvalues real. Being positive semi-definite adds 0 = λ₁ ≤ λ₂ ≤ … ≤ λₙ, with λ₁ = 0 for 𝟙.
       </Body>
     </Left>
   </Shell>

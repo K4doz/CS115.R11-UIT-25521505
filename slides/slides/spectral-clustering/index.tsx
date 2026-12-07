@@ -1759,7 +1759,8 @@ const Laplacian: Page = () => (
         đỉnh nối nhau bằng cạnh nặng: <Em>vector trơn trên đồ thị ⇔ fᵀLf nhỏ</Em>.
       </Body>
       <Body style={{ maxWidth: 1400 }}>
-        Hệ quả: <i>L</i> đối xứng, nửa xác định dương, trị riêng nhỏ nhất bằng 0 với vector 𝟙.
+        <Em>Định lý phổ</Em>: <i>L</i> đối xứng thực nên <i>L</i> = <i>U</i>Λ<i>U</i>ᵀ với <i>U</i> trực chuẩn, mọi
+        trị riêng đều thực. Thêm nửa xác định dương: 0 = λ₁ ≤ λ₂ ≤ … ≤ λₙ, và λ₁ = 0 ứng với vector 𝟙.
       </Body>
     </Left>
   </Shell>
