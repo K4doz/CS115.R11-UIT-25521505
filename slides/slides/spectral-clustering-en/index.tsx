@@ -1703,54 +1703,6 @@ const Roadmap6: Page = () => (
   </Shell>
 );
 
-const FOUNDATIONS = [
-    { n: '01', area: 'Graph theory', tool: 'Weighted graphs, vertex degree, connected components, the cut cut(A, Ā).', used: 'Similarity graph · MinCut, RatioCut, Ncut' },
-    { n: '02', area: 'Linear algebra', tool: 'Spectral theorem L = UΛUᵀ, the quadratic form fᵀLf, similar matrices.', used: 'Graph Laplacian · two normalizations' },
-    { n: '03', area: 'Optimization', tool: 'Balanced cuts are NP-hard; relax to min tr(HᵀLH), solved by Rayleigh–Ritz / Ky Fan.', used: 'Relaxing RatioCut and Ncut' },
-    { n: '04', area: 'Probability & perturbation', tool: 'Random walk P = D⁻¹W is a Markov chain; Davis–Kahan: small noise moves the eigenspace little.', used: 'Ncut view · real data' },
-];
-
-const Foundations: Page = () => (
-  <Shell section="Introduction · Mathematical foundations">
-    <Left width={1680} top={190}>
-      <Kicker>Mathematical foundations</Kicker>
-      <Title>
-        Four areas of maths <Em>behind the method</Em>
-      </Title>
-    </Left>
-    <div
-      style={{
-        position: 'absolute',
-        left: PAD,
-        right: PAD,
-        top: 420,
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: '34px 64px',
-      }}
-    >
-      {FOUNDATIONS.map((f, i) => (
-        <div
-          key={f.n}
-          className="rv"
-          style={{ borderTop: `1px solid ${c.rule}`, paddingTop: 24, ...delay(0.5 + 0.12 * i) }}
-        >
-          <div style={{ display: 'flex', gap: 24, alignItems: 'baseline' }}>
-            <span style={{ fontFamily: mono, fontSize: 22, color: 'var(--osd-accent)', textShadow: glow(c.blue, 12, '99') }}>
-              {f.n}
-            </span>
-            <span style={{ fontFamily: 'var(--osd-font-display)', fontSize: 44 }}>{f.area}</span>
-          </div>
-          <div style={{ marginTop: 12, fontSize: 28, lineHeight: 1.45, color: c.soft }}>{f.tool}</div>
-          <div style={{ marginTop: 10, fontFamily: mono, fontSize: 19, color: c.muted }}>
-            used in: {f.used}
-          </div>
-        </div>
-      ))}
-    </div>
-  </Shell>
-);
-
 const Graphs: Page = () => (
   <Shell section="I · Similarity graphs" bg={BG.floor}>
     <Left width={1680} top={190}>
@@ -3037,7 +2989,6 @@ export default [
   Idea,
   Questions,
   Roadmap6,
-  Foundations,
   Graphs,
   Laplacian,
   Components,
@@ -3089,86 +3040,83 @@ Then a cluster is a part of the graph with many edges inside and few edges leavi
   `The report answers three questions. [click] Why do Laplacian eigenvectors carry cluster information? [click] How do the three variants L, L_rw, L_sym differ? [click] How sensitive is everything to the graph, σ and k?`,
   // 06 Roadmap
   `Roadmap: data, then a graph, then a cut problem. The cut is NP-hard, so we relax it; the relaxed problem is solved by eigenvectors; K-means rounds them back to labels.`,
-  // 07 Foundations
-  `Before the details, these are the four areas of maths the whole method rests on. Graph theory gives the language: vertices, edges, degrees, components, cuts. Linear algebra, through the spectral theorem, decomposes the Laplacian into real eigenvalues and orthonormal eigenvectors. Optimization explains the relaxation: balanced cuts are NP-hard, and the relaxed problem is solved exactly by Rayleigh–Ritz. Probability and perturbation theory: Ncut is the chance a random walker leaves a cluster, and Davis–Kahan keeps the eigenvectors stable under noise.`,
-
-  // 08 Graphs
+  // 07 Graphs
   `Three ways to build the graph. ε-neighborhood: simple, but one radius does not fit every density. k-NN: adapts to density, our default with 10 neighbors. Fully connected Gaussian: every pair, weight exp(−‖xᵢ − xⱼ‖²/2σ²), strongly dependent on σ.
 The result is a symmetric weight matrix W.`,
-  // 09 Laplacian
+  // 08 Laplacian
   `L = D − W. Key identity: fᵀLf = ½ Σ wᵢⱼ (fᵢ − fⱼ)². Expand the square and use dᵢ = Σⱼ wᵢⱼ to check it.
 So fᵀLf is small exactly when f barely changes across heavy edges: it measures smoothness. It is a sum of squares, so L is PSD, and f = 𝟙 gives 0.`,
-  // 10 Components
+  // 09 Components
   `If fᵀLf = 0, every term is 0, so f is constant on every edge, hence on every connected component. The eigenspace of 0 is spanned by the component indicators, so the number of zero eigenvalues equals the number of components.
 In the eigenvector matrix, points of one component share one row. With noise, Davis–Kahan says the eigenspace moves only a little. On Blobs we see 3 eigenvalues near 0.`,
-  // 11 Normalized
+  // 10 Normalized
   `Two normalized versions: L_sym = D^{-1/2} L D^{-1/2} and L_rw = D^{-1} L. Since L_rw = D^{-1/2} L_sym D^{1/2}, they are similar: same eigenvalues, eigenvectors differ by D^{1/2}. Both match the generalized problem Lu = λDu.
 That factor D^{1/2} is why NJW must normalize rows later.`,
-  // 12 MinCut
+  // 11 MinCut
   `First attempt: minimize the cut directly. Stoer–Wagner finds the global minimum cut, and it splits off one outlier. ARI 0.
 Reason: isolating vertex v costs only its degree dᵥ, which is tiny for an outlier. So we must penalize small parts.`,
-  // 13 Cuts
+  // 12 Cuts
   `RatioCut divides by the number of points |A|, Ncut by the volume vol(A). Small parts give small denominators, so a huge objective: imbalance is punished.
 The price: both problems are NP-hard (Wagner & Wagner 1993).`,
-  // 14 Relax
+  // 13 Relax
   `For RatioCut, with the indicator matrix H, RatioCut = Tr(HᵀLH) and HᵀH = I. [click] Drop the requirement that H is an indicator, keep HᵀH = I. [click] By Rayleigh–Ritz / Ky Fan the minimum is the sum of the k smallest eigenvalues, reached by the matching eigenvectors. The solution is continuous, so K-means rounds it to labels.`,
-  // 15 Ncut view
+  // 14 Ncut view
   `Ncut gives the same argument with HᵀDH = I. That is the generalized problem Lu = λDu, i.e. L_rw: Shi–Malik. Substituting U = D^{1/2}H turns it into L_sym: NJW.
 Random-walk view, P = D⁻¹W: Ncut is half the sum of the chances of leaving A and leaving Ā in one step. The ½ comes from the ½ in our Ncut definition. Small Ncut means the walker rarely jumps between clusters.`,
-  // 16 Algorithm
+  // 15 Algorithm
   `NJW in five steps: build W, form L_sym, take the k smallest eigenvectors as U, normalize each row to length 1 to get T, run K-means on T.
 The three variants differ only in steps 2 to 4: unnormalized uses L (RatioCut), Shi–Malik solves Lu = λDu (Ncut, no row normalization), NJW uses L_sym plus row normalization.`,
-  // 17 Rows U
+  // 16 Rows U
   `Why normalize rows? In the ideal case, row i of U is √(dᵢ/vol(Aⱼ)) times a direction rⱼ, with the rⱼ orthonormal. So each cluster lies on a ray, and low-degree points sit near the origin where rays are close together. K-means mislabels them.`,
-  // 18 Rows T
+  // 17 Rows T
   `Dividing each row by its norm removes exactly √(dᵢ/vol(Aⱼ)). Every point of cluster j lands on rⱼ on the unit circle, and two orthonormal vectors are √2 apart. K-means can hardly fail now.`,
-  // 19 Rows H
+  // 18 Rows H
   `Shi–Malik needs no normalization: the eigenspace of L_rw is spanned by the indicators themselves, so rows inside a cluster already coincide.
 We solve Lu = λDu with scipy.linalg.eigh(L, D): symmetric, numerically stable, and it returns HᵀDH = I directly.`,
-  // 20 Solved
+  // 19 Solved
   `Back to Moons. Same data, same k = 2: NJW gets ARI 1.00, against 0.45 for K-means. The two half-moons are separated perfectly.
 Now, is this luck? The experiments answer that.`,
-  // 21 Data
+  // 20 Data
   `Eight datasets, eight shapes. [click through] Blobs, Varied with unequal spreads, Aniso stretched, Moons, Circles, then real data: Iris, Wine, Digits, drawn with 2-D PCA.`,
-  // 22 Method
+  // 21 Method
   `All three variants are one function in NumPy/SciPy; the code on the right is the abridged version. K-means from scikit-learn is the baseline. Defaults: k-NN with 10 neighbors, k equal to the true number of clusters.`,
-  // 23 Eval
+  // 22 Eval
   `We score with ARI: for every pair of points, do we agree with the truth about same cluster or not, corrected for chance. 1 is perfect, about 0 is random.
 [click] K-means on Moons: 0.45. [click] NJW: 1. [click] Swap NJW's two labels: still 1, because label names do not matter.
 Each setting runs 10 seeds; we report mean ± std of ARI and NMI.`,
-  // 24 Verify
+  // 23 Verify
   `Two layers of checks. First, 7 tests, each one a proposition from the report: the quadratic form, PSD, number of components, shared spectrum of L_rw and L_sym, unit rows in NJW, eigengap.
 Second, our Shi–Malik against sklearn on the same W: 80 of 80 runs give identical labels.`,
-  // 25 Table
+  // 24 Table
   `Mean ARI over 10 seeds. Non-convex shapes: Circles K-means about 0 versus NJW 0.93; Moons 0.48 to 0.84; Aniso 0.58 to 0.87.
 Blob-shaped data: K-means is good enough and far cheaper; on Iris it is even slightly ahead. Overall NJW is best or tied on 6 of 8.`,
-  // 26 Sensitivity
+  // 25 Sensitivity
   `Here the variant stays fixed (NJW) and only the graph changes. Gaussian graph: ARI is about 1 only for σ in a narrow band around 0.03 to 0.13; σ too small breaks the graph apart, σ too large joins the circles, ARI 0.
 k-NN is more forgiving: 10 to 20 neighbors work, below 5 the graph falls apart, from 30 the two circles get connected. The graph matters more than the variant.`,
-  // 27 Varied
+  // 26 Varied
   `Where the variants do differ: Varied, a Gaussian graph with clusters of very different density. Dense clusters have large degrees. Dividing by vol(A) rather than |A| handles that, so the best ARI is 0.57 unnormalized, 0.83 Shi–Malik, 0.90 NJW.`,
-  // 28 Eigengap
+  // 27 Eigengap
   `Choosing k: the eigengap heuristic picks k where λ_{k+1} − λ_k is largest. It is reliable only on Wine, 10 of 10 seeds. On Moons the spectrum rises smoothly, there is no clear gap, and it guesses k = 10.`,
-  // 29 Cost
+  // 28 Cost
   `The price: a dense eigendecomposition is O(n³) time and O(n²) memory. Spectral is 5 to 8 times slower than K-means on Moons, 18 to 23 times on Digits.
 For large data, the k-NN graph is sparse, and Lanczos (eigsh) computes only the first k eigenvectors.`,
-  // 30 Conclusion
+  // 29 Conclusion
   `Answers: [click] eigenvectors carry clusters because ideal clusters are connected components and the cut problems relax to eigenvalue problems. [click] L goes with RatioCut, L_rw and L_sym with Ncut; the difference shows when degrees differ, and NJW is best on 6/8. [click] The method is very sensitive to the graph and σ, eigengap finds k only on Wine, and for blob-shaped clusters K-means is enough.`,
-  // 31 Limits
+  // 30 Limits
   `Limitations: dense O(n³) code only fits a few thousand points; σ, neighbors and k are chosen by hand; results vary by sample, with ARI std up to 0.26; the ε-graph was not tested.
 [click] Same Circles data, σ = 0.08 gives ARI 1. [click] σ = 0.32 gives 0.`,
-  // 32 Future
+  // 31 Future
   `Next steps: sparse matrices with eigsh or the Nyström approximation to escape O(n³); a local σ per point as in Zelnik-Manor & Perona; Shi–Malik image segmentation and a comparison with DBSCAN. W for Moons is only about 2.4% nonzero, so sparsity pays off.`,
-  // 33 Main source
+  // 32 Main source
   `The main source is Ulrike von Luxburg's tutorial; the report follows its storyline. The other references are the original papers for each idea.`,
-  // 34 References
+  // 33 References
   `These are the papers behind each part: Hagen–Kahng for RatioCut, Shi–Malik for Ncut, Ng–Jordan–Weiss for the algorithm, Meilă–Shi for the random-walk view, Stoer–Wagner for MinCut.`,
-  // 35 Advisors
+  // 34 Advisors
   `A quick thank-you to two unpaid advisors. Keep it light, a few seconds.`,
-  // 36 Demo
+  // 35 Demo
   `Before the end: there is an interactive demo. Scan this code on your phone to pick a dataset, drag σ, change K, or paint your own clusters with the brush, and watch how spectral clustering and K-means split them differently. Everything runs in the browser.`,
-  // 37 Repo
+  // 36 Repo
   `Everything is on GitHub: both reports, the code with tests, the scripts that reproduce every figure, and these slides.`,
-  // 38 Thanks
+  // 37 Thanks
   `Thank you for listening. I am happy to take questions.`,
 ];

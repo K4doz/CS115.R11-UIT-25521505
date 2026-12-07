@@ -1703,54 +1703,6 @@ const Roadmap6: Page = () => (
   </Shell>
 );
 
-const FOUNDATIONS = [
-    { n: '01', area: 'Lý thuyết đồ thị', tool: 'Đồ thị có trọng số, bậc của đỉnh, thành phần liên thông, lát cắt cut(A, Ā).', used: 'Dựng đồ thị · MinCut, RatioCut, Ncut' },
-    { n: '02', area: 'Đại số tuyến tính', tool: 'Định lý phổ L = UΛUᵀ, dạng toàn phương fᵀLf, ma trận đồng dạng.', used: 'Ma trận Laplace · hai bản chuẩn hóa' },
-    { n: '03', area: 'Tối ưu', tool: 'Bài toán cắt cân bằng là NP-hard; nới lỏng thành min tr(HᵀLH), giải bằng Rayleigh–Ritz / Ky Fan.', used: 'Nới lỏng RatioCut và Ncut' },
-    { n: '04', area: 'Xác suất & nhiễu', tool: 'Bước ngẫu nhiên P = D⁻¹W là xích Markov; Davis–Kahan: nhiễu nhỏ thì không gian riêng ít lệch.', used: 'Góc nhìn Ncut · dữ liệu thật' },
-];
-
-const Foundations: Page = () => (
-  <Shell section="Mở đầu · Nền tảng toán học">
-    <Left width={1680} top={190}>
-      <Kicker>Nền tảng toán học</Kicker>
-      <Title>
-        Bốn mảng toán <Em>đỡ cả phương pháp</Em>
-      </Title>
-    </Left>
-    <div
-      style={{
-        position: 'absolute',
-        left: PAD,
-        right: PAD,
-        top: 420,
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: '34px 64px',
-      }}
-    >
-      {FOUNDATIONS.map((f, i) => (
-        <div
-          key={f.n}
-          className="rv"
-          style={{ borderTop: `1px solid ${c.rule}`, paddingTop: 24, ...delay(0.5 + 0.12 * i) }}
-        >
-          <div style={{ display: 'flex', gap: 24, alignItems: 'baseline' }}>
-            <span style={{ fontFamily: mono, fontSize: 22, color: 'var(--osd-accent)', textShadow: glow(c.blue, 12, '99') }}>
-              {f.n}
-            </span>
-            <span style={{ fontFamily: 'var(--osd-font-display)', fontSize: 44 }}>{f.area}</span>
-          </div>
-          <div style={{ marginTop: 12, fontSize: 28, lineHeight: 1.45, color: c.soft }}>{f.tool}</div>
-          <div style={{ marginTop: 10, fontFamily: mono, fontSize: 19, color: c.muted }}>
-            dùng ở: {f.used}
-          </div>
-        </div>
-      ))}
-    </div>
-  </Shell>
-);
-
 const Graphs: Page = () => (
   <Shell section="I · Đồ thị tương đồng" bg={BG.floor}>
     <Left width={1680} top={190}>
@@ -3037,7 +2989,6 @@ export default [
   Idea,
   Questions,
   Roadmap6,
-  Foundations,
   Graphs,
   Laplacian,
   Components,
@@ -3083,7 +3034,6 @@ Mỗi điểm nối với 10 láng giềng gần nhất. Giờ phân cụm là c
   `Bài trả lời ba câu hỏi này. (bấm qua từng câu)`,
   `Lộ trình, cũng là xương sống của báo cáo: dữ liệu thành đồ thị, phân cụm thành bài toán cắt.
 Bài toán cắt NP-hard, nên ta nới lỏng thành bài toán trị riêng, rồi dùng K-means làm tròn về nhãn.`,
-  `Trước khi vào chi tiết, đây là bốn mảng toán mà cả bài dựa vào. Lý thuyết đồ thị cho ta ngôn ngữ: đỉnh, cạnh, bậc, thành phần liên thông, lát cắt. Đại số tuyến tính, cụ thể là định lý phổ, cho phép phân rã ma trận Laplace thành trị riêng và vector riêng trực chuẩn. Tối ưu giải thích vì sao phải nới lỏng: bài toán cắt cân bằng là NP-hard, nới lỏng ra thì Rayleigh–Ritz giải chính xác bằng trị riêng. Cuối cùng xác suất và lý thuyết nhiễu: Ncut chính là xác suất người đi ngẫu nhiên rời cụm, và Davis–Kahan bảo đảm dữ liệu có nhiễu thì vector riêng vẫn ít lệch. Bắt đầu với mảng đầu tiên: dựng đồ thị.`,
   `Ba cách dựng đồ thị. Báo cáo dùng k-NN làm mặc định vì tự thích nghi mật độ.
 Đồ thị Gaussian thì phụ thuộc mạnh vào sigma, lát nữa sẽ thấy.`,
   `Ma trận Laplace L = D − W. Dạng toàn phương cho thấy fᵀLf nhỏ khi f trơn trên đồ thị.
